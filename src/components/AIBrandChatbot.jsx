@@ -18,9 +18,9 @@ import {
 import { CheckCircleMark, DiagArrow, DocMark, StarMark, WorkMark } from "./icons.jsx";
 import { profile } from "../data/profile.js";
 import { imageSrc } from "../data/imageMetadata.js";
-import { certificationAssets } from "../data/certificationAssets.js";
+import { certificationAssets, featuredCertificationAssets } from "../data/certificationAssets.js";
 import { awardAssets, conferenceAssets, professionalHighlights } from "../data/mediaAssets.js";
-import { retrieveChunks, retrievalQuery, buildContext, debugLog, classifyIntent } from "../lib/chatbotRag.js";
+import { retrieveChunks, retrievalQuery, buildContext, debugLog, classifyIntent, namedChunks } from "../lib/chatbotRag.js";
 import { aiProjectsWithSlugs, professionalCasesWithSlugs } from "../data/derived.js";
 import { projectCasePath, professionalCasePath } from "../data/routes.js";
 import { GROQ_MODELS } from "../lib/groqModels.js";
@@ -272,6 +272,28 @@ function getSandboxResponse(inputText) {
   const query = inputText.toLowerCase().trim();
   const intents = classifyIntent(inputText);
 
+  // ── One named thing: a role, event, award, course provider, person or
+  //    project ("What did he do as Technology Lead?", "What is OpsPilot?").
+  //    Answer about it from its knowledge-base entry; an alias shared by
+  //    several entries (MongoDB.local 2024 and 2025) lists each.
+  const named = namedChunks(inputText);
+  if (named.length && !/\b(all|list|every)\b/.test(query)) {
+    const topAlias = named.slice(0, 3);
+    return {
+      text: topAlias
+        .map((c) => `**${c.title}**\n${c.category === "experience" ? c.rawText.replace(/^.*?Period:/, "Period:") : c.summary}`)
+        .join("\n\n")
+        .replace(/Case study: (\/[\w/-]+)/g, "[Case study]($1)"),
+      actions: [
+        ...[...new Set(topAlias.map((c) => c.sourceUrl))].slice(0, 2).map((url) => ({ label: url === "/" ? "Open homepage" : "Open the page", url })),
+        { label: "Executive summary", query: "Summarize Prawal's profile for a recruiter." }
+      ]
+    };
+  }
+
+  // Most specific topics first: a question can match several intents
+  // ("Is he AWS certified?" is both skill and certification).
+
   // ── Greeting ──────────────────────────────────────────────────────────────
   if (/\b(hello|hi|hey|greetings|howdy|good morning|good afternoon)\b/.test(query)) {
     return {
@@ -296,13 +318,114 @@ function getSandboxResponse(inputText) {
     };
   }
 
-  // ── Contact ────────────────────────────────────────────────────────────────
-  if (intents.includes('contact')) {
+  // ── Certifications ────────────────────────────────────────────────────────
+  if (intents.includes('certification')) {
+    const byProvider = featuredCertificationAssets.reduce((acc, c) => ({ ...acc, [c.provider]: [...(acc[c.provider] || []), c.title] }), {});
     return {
-      text: "He's based in Delhi, though he's delivered directly in the US, UK, and South Africa — B1/B2 visa, so US onsite is straightforward.\n\nBest ways to reach him:\n- **LinkedIn:** Fastest path for serious conversations → [linkedin.com/in/sharma-prawal](https://www.linkedin.com/in/sharma-prawal/)\n- **Direct note:** Use the form below and I'll make sure it reaches him directly.",
+      text: `**${certificationAssets.length} credentials**, ${featuredCertificationAssets.length} of them official proctored exams:\n\n${Object.entries(byProvider).map(([provider, titles]) => `- **${provider}:** ${titles.join(", ")}`).join("\n")}\n\nAll three major clouds are covered, and the Claude and AWS AI certifications reflect where his focus sits now. Verify them on [Credly](${profile.contact.credly}).`,
       actions: [
-        { label: "Send a direct message", type: "email_form", icon: "mail" },
-        { label: "Open LinkedIn", url: "https://www.linkedin.com/in/sharma-prawal/" }
+        { label: `View all ${certificationAssets.length} credentials`, url: "/certifications" },
+        { label: "Technical stack", query: "What is his technical stack?" }
+      ]
+    };
+  }
+
+  // ── Awards ────────────────────────────────────────────────────────────────
+  if (intents.includes('award')) {
+    const recent = profile.awards.slice(0, 4);
+    const awardYears = profile.awards.map((a) => Number(a.date.match(/\d{4}/)?.[0])).filter(Boolean);
+    const awardSpan = Math.max(...awardYears) - Math.min(...awardYears);
+    return {
+      text: `**${profile.awards.length} awards across ${awardSpan} years** — that's the signal worth noting. Not a one-time recognition; a pattern that kept repeating across different phases of the career.\n\nRecent ones:\n\n${recent.map(a => `- **${a.title}** (${a.date})`).join('\n')}\n\nThe spread tells the story: ownership awards, client trust awards, delivery performance awards, longevity recognition. Different moments, same underlying pattern.`,
+      actions: [
+        { label: "View awards gallery", url: "/awards" },
+        { label: "Download Executive Profile", type: "download_exec" }
+      ]
+    };
+  }
+
+  // ── Recommendations ───────────────────────────────────────────────────────
+  if (intents.includes('recommendation')) {
+    const featured = profile.recommendations.slice(0, 2);
+    return {
+      text: `**${profile.recommendations.length} LinkedIn recommendations** from managers, senior peers, and engineers who've worked alongside him. What's interesting is the overlap — the same things come up regardless of who's writing: calm under pressure, technical depth, and the ability to give teams clarity without micromanaging.\n\nDirect quotes:\n\n${featured.map(r => `*"${r.quote}"*\n— **${r.name}**, ${r.role}`).join('\n\n')}`,
+      actions: [
+        { label: "Read all recommendations", url: "/recommendations" },
+        { label: "His leadership approach", query: "What is his leadership philosophy?" }
+      ]
+    };
+  }
+
+  // ── Conferences ───────────────────────────────────────────────────────────
+  if (intents.includes('conference')) {
+    return {
+      text: `He attends events that are relevant to where enterprise technology is actually moving:\n\n${conferenceAssets.map((c) => `- **${c.title}${c.title.includes(c.year) ? "" : ` ${c.year}`}** — ${c.eventType}`).join("\n")}`,
+      actions: [
+        { label: "View conference gallery", url: "/conferences" },
+        { label: "His AI leadership", query: "What is his AI engineering leadership framework?" }
+      ]
+    };
+  }
+
+  // ── Education ─────────────────────────────────────────────────────────────
+  if (intents.includes('education')) {
+    return {
+      text: "B.Tech in Computer Science, Maharshi Dayanand University (MDU), 2012–2016, 78% score.\n\nThe CS foundation is what backs his platform thinking — distributed systems, data pipelines, cloud architecture. It's not the headline, but it's what makes the architectural depth credible.",
+      actions: [
+        { label: "Technical skills", query: "What is his technical stack?" },
+        { label: "Cloud certifications", query: "What certifications does he have?" }
+      ]
+    };
+  }
+
+  // ── Languages & interests ─────────────────────────────────────────────────
+  if (intents.includes('personal')) {
+    return {
+      text: `He speaks ${profile.languages.map((l) => l.split(" - ")[0]).join(", ")}, all at native or bilingual level. Interests listed on his profile: ${profile.interests.join(", ")}.`,
+      actions: [
+        { label: "Executive summary", query: "Summarize Prawal's profile for a recruiter." },
+        { label: "Connect on LinkedIn", url: profile.contact.linkedin }
+      ]
+    };
+  }
+
+  // ── Highlights: USA visit, book, international ────────────────────────────
+  if (intents.includes('highlight')) {
+    if (/\b(article|articles|post|posts|blog|writing|writes|linkedin posts)\b/.test(query)) {
+      return {
+        text: `He writes on LinkedIn about AI and engineering delivery:\n\n${profile.writing.map((w) => `- [${w.title}](${w.url}) (${w.date})`).join("\n")}`,
+        actions: [
+          { label: "All LinkedIn posts", url: profile.linkedinActivity },
+          { label: "His book contribution", query: "Did he contribute to a book?" }
+        ]
+      };
+    }
+    if (/\b(book|publication|author|subtle art|communication|contributor)\b/.test(query)) {
+      return {
+        text: "He's a published contributor to *The Subtle Art of Effective Communication* — an organizational book on workplace communication and active listening.\n\n![Book Cover](/media/book_contributor/the-subtle-art-of-effective-communication-original-imagny4gqm78nwn3.webp)\n![Contribution Page](/media/book_contributor/1680621098666.jpeg)\n\nAvailable on [Amazon](https://amzn.eu/d/fgmVx7H) and [Flipkart](https://bit.ly/40XXDR0).",
+        actions: [
+          { label: "Verify on Amazon", url: "https://amzn.eu/d/fgmVx7H" },
+          { label: "Verify on Flipkart", url: "https://bit.ly/40XXDR0" }
+        ]
+      };
+    }
+    return {
+      text: "B1/B2 visa and direct US onsite delivery experience — the international comfort level is real, not just on paper.\n\n![USA Client Visit](/media/usa_visit/502755631_9955026841221434_8795860600647518005_n.jpg)\n![Client Collaboration](/media/usa_visit/553760021_24637343969229812_8881836766352855585_n.jpg)\n\nProfessional delivery across **US, UK, and South Africa**. Personal travel: Phuket, Nepal, Vietnam, Dubai.",
+      actions: [
+        { label: "View highlights", url: "/highlights" },
+        { label: "Full profile summary", query: "Summarize Prawal's profile for a recruiter." }
+      ]
+    };
+  }
+
+  // ── Leadership / Framework ────────────────────────────────────────────────
+  if (intents.includes('leadership')) {
+    return {
+      text: "The operating model runs on four principles — not theory, this is how his teams actually work:\n\n**AI Engineering Leadership Framework:**\n- **Clarify leverage** — Find where AI removes real delivery friction: code review cycles, debugging time, documentation. Not where it sounds good in a presentation.\n- **Protect judgment** — Architecture decisions, security tradeoffs, and quality standards stay with accountable engineers. The model assists; it doesn't decide.\n- **Operationalize** — Move from experiments to repeatable workflows with measurable output. Demos don't count. Sustained team velocity does.\n- **Prove outcomes** — Tie AI adoption to cycle-time improvement and delivery confidence. If you can't measure it, it's not adopted yet.\n\n*“AI is most valuable when it reduces engineering friction without replacing engineering judgment.”*",
+      actions: [
+        { label: "Download AI Framework PDF", url: "/ai-engineering-leadership-framework.pdf" },
+        { label: "His full experience", query: "What is his career experience?" },
+        { label: "LinkedIn", url: "https://www.linkedin.com/in/sharma-prawal/" }
       ]
     };
   }
@@ -318,6 +441,28 @@ function getSandboxResponse(inputText) {
         { label: "View all projects", url: "/ai-projects" },
         { label: "Download AI Framework PDF", url: "/ai-engineering-leadership-framework.pdf" },
         { label: "Cloud & AI certifications", query: "What certifications does he have?" }
+      ]
+    };
+  }
+
+  // ── Projects ──────────────────────────────────────────────────────────────
+  if (intents.includes('project')) {
+    return {
+      text: `Client work (NDA-safe case studies):\n\n${featuredCases.map((p) => `- [${p.name}](${professionalCasePath(p.slug)}): ${p.headline} ${p.preview?.result || ""}`.trim()).join("\n")}\n\nAI builds: ${aiBuilds.map((p) => `[${p.name}](${projectCasePath(p.slug)})`).join(", ")}.\n\nPersonal builds: The Series, a school website, an RPG, a visual novel, a lovebook and an Android notes app.`,
+      actions: [
+        { label: "View AI projects", url: "/ai-projects" },
+        { label: "Cloud certifications", query: "What cloud certifications does he have?" }
+      ]
+    };
+  }
+
+  // ── Contact ────────────────────────────────────────────────────────────────
+  if (intents.includes('contact') && !intents.includes('identity')) {
+    return {
+      text: "He's based in Delhi, though he's delivered directly in the US, UK, and South Africa — B1/B2 visa, so US onsite is straightforward.\n\nBest ways to reach him:\n- **LinkedIn:** Fastest path for serious conversations → [linkedin.com/in/sharma-prawal](https://www.linkedin.com/in/sharma-prawal/)\n- **Direct note:** Use the form below and I'll make sure it reaches him directly.",
+      actions: [
+        { label: "Send a direct message", type: "email_form", icon: "mail" },
+        { label: "Open LinkedIn", url: "https://www.linkedin.com/in/sharma-prawal/" }
       ]
     };
   }
@@ -346,110 +491,10 @@ function getSandboxResponse(inputText) {
     };
   }
 
-  // ── Education ─────────────────────────────────────────────────────────────
-  if (intents.includes('education')) {
-    return {
-      text: "B.Tech in Computer Science, Maharshi Dayanand University (MDU), 2012–2016, 78% score.\n\nThe CS foundation is what backs his platform thinking — distributed systems, data pipelines, cloud architecture. It's not the headline, but it's what makes the architectural depth credible.",
-      actions: [
-        { label: "Technical skills", query: "What is his technical stack?" },
-        { label: "Cloud certifications", query: "What certifications does he have?" }
-      ]
-    };
-  }
-
-  // ── Certifications ────────────────────────────────────────────────────────
-  if (intents.includes('certification')) {
-    return {
-      text: "**93 credentials** — the flagship proctored certificates:\n\n- **Claude Certified Architect – Foundations** (Anthropic, Aug 2026 — the most recent)\n![Claude Certified Architect – Foundations](/media/certifications/Anthropic/Claude Certified Architect - Foundations.png)\n- **AWS Certified AI Practitioner** (May 2025)\n![AWS AI Practitioner](/media/certifications/AWS/AWS Certified AI Practitioner.png)\n- **AWS Certified Developer – Associate**\n![AWS Developer Associate](/media/certifications/AWS/AWS Certified Developer - Associate.png)\n- **Google Cloud Certified: Cloud Digital Leader**\n![GCP Cloud Digital Leader](/media/certifications/GCP/Google Cloud Certified Cloud Digital Leader.png)\n- **Microsoft Certified: Azure Fundamentals (AZ-900)**\n![Azure Fundamentals](/media/certifications/Azure/Microsoft Certified Azure Fundamentals.png)\n- **Certified Agile Leadership Essentials (Scrum Alliance)**\n![Certified Agile Leadership Essentials](/media/certifications/ScrumAlliance/Certified Agile Leadership Essentials.png)\n\nAll three major cloud platforms covered. The Claude and AWS AI certifications reflect where his delivery focus sits now.",
-      actions: [
-        { label: "View all 93 credentials", url: "/certifications" },
-        { label: "Technical stack", query: "What is his technical stack?" }
-      ]
-    };
-  }
-
-  // ── Awards ────────────────────────────────────────────────────────────────
-  if (intents.includes('award')) {
-    const recent = profile.awards.slice(0, 4);
-    return {
-      text: `**10 awards across 8 years** — that's the signal worth noting. Not a one-time recognition; a pattern that kept repeating across different phases of the career.\n\nRecent ones:\n\n${recent.map(a => `- **${a.title}** (${a.date})`).join('\n')}\n\nThe spread tells the story: ownership awards, client trust awards, delivery performance awards, longevity recognition. Different moments, same underlying pattern.`,
-      actions: [
-        { label: "View awards gallery", url: "/awards" },
-        { label: "Download Executive Profile", type: "download_exec" }
-      ]
-    };
-  }
-
-  // ── Recommendations ───────────────────────────────────────────────────────
-  if (intents.includes('recommendation')) {
-    const featured = profile.recommendations.slice(0, 2);
-    return {
-      text: `**${profile.recommendations.length} LinkedIn recommendations** from managers, senior peers, and engineers who've worked alongside him. What's interesting is the overlap — the same things come up regardless of who's writing: calm under pressure, technical depth, and the ability to give teams clarity without micromanaging.\n\nDirect quotes:\n\n${featured.map(r => `*"${r.quote}"*\n— **${r.name}**, ${r.role}`).join('\n\n')}`,
-      actions: [
-        { label: "Read all recommendations", url: "/recommendations" },
-        { label: "His leadership approach", query: "What is his leadership philosophy?" }
-      ]
-    };
-  }
-
-  // ── Conferences ───────────────────────────────────────────────────────────
-  if (intents.includes('conference')) {
-    return {
-      text: "He attends events that are relevant to where enterprise technology is actually moving — not just whatever's trending on social:\n\n- **AI Impact Summit 2026** — Enterprise AI adoption and leadership signals\n- **AWS Symposium 2023** — Cloud architecture and platform modernization\n- **Convergence India Expo 2026** — Digital infrastructure and emerging tech\n- **Deloitte Fast 50 2023** — Invite-only high-growth leadership forum\n- **MongoDB.local 2024 & 2025** — Data platforms and developer productivity\n- **IAMAI 2023** — Internet and AI ecosystem conversations",
-      actions: [
-        { label: "View conference gallery", url: "/conferences" },
-        { label: "His AI leadership", query: "What is his AI engineering leadership framework?" }
-      ]
-    };
-  }
-
-  // ── Leadership / Framework ────────────────────────────────────────────────
-  if (intents.includes('leadership')) {
-    return {
-      text: "The operating model runs on four principles — not theory, this is how his teams actually work:\n\n**AI Engineering Leadership Framework:**\n- **Clarify leverage** — Find where AI removes real delivery friction: code review cycles, debugging time, documentation. Not where it sounds good in a presentation.\n- **Protect judgment** — Architecture decisions, security tradeoffs, and quality standards stay with accountable engineers. The model assists; it doesn't decide.\n- **Operationalize** — Move from experiments to repeatable workflows with measurable output. Demos don't count. Sustained team velocity does.\n- **Prove outcomes** — Tie AI adoption to cycle-time improvement and delivery confidence. If you can't measure it, it's not adopted yet.\n\n*“AI is most valuable when it reduces engineering friction without replacing engineering judgment.”*",
-      actions: [
-        { label: "Download AI Framework PDF", url: "/ai-engineering-leadership-framework.pdf" },
-        { label: "His full experience", query: "What is his career experience?" },
-        { label: "LinkedIn", url: "https://www.linkedin.com/in/sharma-prawal/" }
-      ]
-    };
-  }
-
-  // ── Highlights: USA visit, book, international ────────────────────────────
-  if (intents.includes('highlight')) {
-    if (/\b(book|publication|author|subtle art|communication|contributor)\b/.test(query)) {
-      return {
-        text: "He's a published contributor to *The Subtle Art of Effective Communication* — an organizational book on workplace communication and active listening.\n\n![Book Cover](/media/book_contributor/the-subtle-art-of-effective-communication-original-imagny4gqm78nwn3.webp)\n![Contribution Page](/media/book_contributor/1680621098666.jpeg)\n\nAvailable on [Amazon](https://amzn.eu/d/fgmVx7H) and [Flipkart](https://bit.ly/40XXDR0).",
-        actions: [
-          { label: "Verify on Amazon", url: "https://amzn.eu/d/fgmVx7H" },
-          { label: "Verify on Flipkart", url: "https://bit.ly/40XXDR0" }
-        ]
-      };
-    }
-    return {
-      text: "B1/B2 visa and direct US onsite delivery experience — the international comfort level is real, not just on paper.\n\n![USA Client Visit](/media/usa_visit/502755631_9955026841221434_8795860600647518005_n.jpg)\n![Client Collaboration](/media/usa_visit/553760021_24637343969229812_8881836766352855585_n.jpg)\n\nProfessional delivery across **US, UK, and South Africa**. Personal travel: Phuket, Nepal, Vietnam, Dubai.",
-      actions: [
-        { label: "View highlights", url: "/highlights" },
-        { label: "Full profile summary", query: "Summarize Prawal's profile for a recruiter." }
-      ]
-    };
-  }
-
-  // ── Projects ──────────────────────────────────────────────────────────────
-  if (intents.includes('project')) {
-    return {
-      text: `Client work (NDA-safe case studies):\n\n${featuredCases.map((p) => `- [${p.name}](${professionalCasePath(p.slug)}): ${p.headline} ${p.preview?.result || ""}`.trim()).join("\n")}\n\nAI builds: ${aiBuilds.map((p) => `[${p.name}](${projectCasePath(p.slug)})`).join(", ")}.\n\nPersonal builds: The Series, a school website, an RPG, a visual novel, a lovebook and an Android notes app.`,
-      actions: [
-        { label: "View AI projects", url: "/ai-projects" },
-        { label: "Cloud certifications", query: "What cloud certifications does he have?" }
-      ]
-    };
-  }
-
   // ── Identity / Summary / Bio ──────────────────────────────────────────────
   if (intents.includes('identity') || /\b(summary|summarize|bio|profile|about|prawal|who is|background|headline|recruiter)\b/.test(query)) {
     return {
-      text: `**Prawal Sharma** — Technology Manager with 10 years in engineering, nine at Successive Digital across five roles. The short version for a recruiter:\n\n- **Scale:** 160K+ daily ACH transactions at 99.9% uptime on the payments platform he leads\n- **Leadership:** two client engagements of 5–12 contributors each, for US, UK and South Africa clients\n- **AI adoption:** 20–30% team productivity lift from structured AI tooling — measurable, not claimed\n- **Credentials:** Claude Certified Architect, plus AWS, Azure, and GCP certified — 93 in total\n- **Recognition:** 10 awards, ${profile.recommendations.length} LinkedIn recommendations, B1/B2 visa with US onsite delivery experience\n- **Current focus:** AI-assisted delivery, plus LLM and MCP proofs of concept`,
+      text: `**Prawal Sharma** — Technology Manager with 10 years in engineering, nine at Successive Digital across five roles. The short version for a recruiter:\n\n- **Scale:** 160K+ daily ACH transactions at 99.9% uptime on the payments platform he leads\n- **Leadership:** two client engagements of 5–12 contributors each, for US, UK and South Africa clients\n- **AI adoption:** 20–30% team productivity lift from structured AI tooling — measurable, not claimed\n- **Credentials:** Claude Certified Architect, plus AWS, Azure, and GCP certified — ${certificationAssets.length} in total\n- **Recognition:** 10 awards, ${profile.recommendations.length} LinkedIn recommendations, B1/B2 visa with US onsite delivery experience\n- **Current focus:** AI-assisted delivery, plus LLM and MCP proofs of concept`,
       actions: [
         { label: "Full experience", query: "What is his career experience?" },
         { label: "Major projects", query: "What are his major engineering projects?" },
