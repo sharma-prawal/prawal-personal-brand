@@ -5,6 +5,7 @@
 // (src/entry-server.jsx, into dist-ssr/). dist/404.html is left as the empty
 // app shell: it is served for unknown URLs, where the app renders its own
 // "Page not found" screen.
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,6 +14,22 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = join(root, "dist");
 const ssrDir = join(root, "dist-ssr");
 const template = readFileSync(join(distDir, "index.html"), "utf8");
+
+// The CSP in vercel.json allows inline scripts by hash. Editing one (the
+// colour-scheme bootstrap in index.html) changes its hash, and browsers would
+// then refuse it once the policy is enforced. Fail the build instead.
+const csp = JSON.parse(readFileSync(join(root, "vercel.json"), "utf8"))
+  .headers.flatMap(({ headers }) => headers)
+  .filter(({ key }) => /^content-security-policy/i.test(key))
+  .map(({ value }) => value)
+  .join(" ");
+for (const [, attrs, body] of template.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+  if (/\bsrc=/.test(attrs) || /application\/ld\+json/.test(attrs)) continue;
+  const hash = `'sha256-${createHash("sha256").update(body).digest("base64")}'`;
+  if (!csp.includes(hash)) {
+    throw new Error(`prerender: an inline script in index.html changed. Put ${hash} in script-src in vercel.json (and remove the old hash).`);
+  }
+}
 const { render, prerenderRoutes, homeStructuredData, SITE_URL: siteUrl } = await import(
   pathToFileURL(join(ssrDir, "entry-server.js")).href
 );
