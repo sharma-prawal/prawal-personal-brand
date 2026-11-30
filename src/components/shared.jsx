@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { CheckCircleMark, DiagArrow, DocMark, DownloadMark, NodeMark, StarMark, VerifyCircle, WorkMark } from "./icons.jsx";
 import { getDirectContact, profile } from "../data/profile.js";
-import { imageAlt, imageCaption, imageSrc, thumbSrc } from "../data/imageMetadata.js";
+import { imageAlt, imageCaption, imageSrc, responsiveSrcSet, thumbSrc } from "../data/imageMetadata.js";
 import { Button } from "./ui/button.jsx";
 import OverlayDialog from "./OverlayDialog.jsx";
 import { fadeUp,
@@ -380,9 +380,11 @@ export function Magnetic({ children, strength = 10 }) {
 
 // ─── ProofImage ───────────────────────────────────────────────────────────────
 
-// `thumb` shows a small WebP copy in the frame (for thumbnail-sized slots);
-// the lightbox always opens the original.
-export function ProofImage({ src, alt, caption, priority = false, eager = false, zoomable = true, width = 800, height = 600, thumb = false }) {
+// `thumb` shows a small WebP copy in the frame (for thumbnail-sized slots).
+// `sizes` (the slot's CSS width, as for <img sizes>) instead offers the 480px
+// and 1200px WebP copies and lets the browser pick. Either way the lightbox
+// opens the original, and a missing copy falls back to the original.
+export function ProofImage({ src, alt, caption, priority = false, eager = false, zoomable = true, width = 800, height = 600, thumb = false, sizes }) {
   const shouldReduceMotion = useReducedMotion();
   const introAllowed = useContext(ImageIntroContext);
   const playIntro = priority && !shouldReduceMotion && introAllowed;
@@ -390,7 +392,8 @@ export function ProofImage({ src, alt, caption, priority = false, eager = false,
   const zoomTrigger = useRef(null);
   const [zoomScale, setZoomScale] = useState(1);
   const [thumbFailed, setThumbFailed] = useState(false);
-  const displaySrc = thumb && !thumbFailed ? thumbSrc(src) : src;
+  const srcSet = sizes && !thumbFailed ? responsiveSrcSet(src) : undefined;
+  const displaySrc = (thumb || srcSet) && !thumbFailed ? thumbSrc(src) : src;
   const onImageError = displaySrc !== src ? () => setThumbFailed(true) : undefined;
   const frameStyle = { "--proof-image": `url("${displaySrc.replaceAll("\"", "\\\"")}")` };
   const zoomImageStyle =
@@ -460,6 +463,8 @@ export function ProofImage({ src, alt, caption, priority = false, eager = false,
           >
             <img
               src={displaySrc}
+              srcSet={srcSet}
+              sizes={srcSet ? sizes : undefined}
               onError={onImageError}
               alt={alt}
               width={width}
@@ -476,6 +481,8 @@ export function ProofImage({ src, alt, caption, priority = false, eager = false,
         ) : (
           <img
             src={displaySrc}
+            srcSet={srcSet}
+            sizes={srcSet ? sizes : undefined}
             onError={onImageError}
             alt={alt}
             width={width}
@@ -825,7 +832,7 @@ export function generateExecutiveProfile() {
       <strong>${profile.name} — Executive Profile</strong>
       <span class="save-bar-info">&nbsp;&middot;&nbsp; Use &ldquo;Save as PDF&rdquo; with no margins for best results</span>
     </div>
-    <button onclick="window.print()">&#8595; Save as PDF</button>
+    <button type="button" data-print>&#8595; Save as PDF</button>
   </div>
   <div class="content">
 
@@ -929,6 +936,9 @@ export function generateExecutiveProfile() {
   }
   win.document.write(html);
   win.document.close();
+  // Wired from here rather than an inline onclick: the new window inherits
+  // this page's Content-Security-Policy, which does not allow inline handlers.
+  win.document.querySelector("[data-print]")?.addEventListener("click", () => win.print());
   win.addEventListener("load", () => { win.focus(); win.print(); });
 }
 

@@ -25,6 +25,15 @@ const prerenderedPages = {
   name: 'prerendered-pages',
   configurePreviewServer(server) {
     const distDir = resolve(server.config.root, server.config.build.outDir)
+    // Send vercel.json's site-wide headers too (security headers, the CSP),
+    // so the preview shows what production will block or report.
+    const siteHeaders = JSON.parse(readFileSync(resolve(server.config.root, 'vercel.json'), 'utf8'))
+      .headers.filter(({ source }) => source === '/(.*)')
+      .flatMap(({ headers }) => headers)
+    server.middlewares.use((req, res, next) => {
+      for (const { key, value } of siteHeaders) res.setHeader(key, value)
+      next()
+    })
     server.middlewares.use((req, res, next) => {
       if (!['GET', 'HEAD'].includes(req.method)) return next()
       const { pathname, search } = new URL(req.url, 'http://preview.local')

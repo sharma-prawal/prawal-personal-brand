@@ -175,14 +175,24 @@ function EarlierCase({ project, wide }) {
 }
 
 // Every photo here sits below the "Client systems" diagrams, so none is the
-// page's largest first paint: they all load lazily.
-function Media({ project }) {
+// page's largest first paint: they all load lazily, as 480px or 1200px WebP
+// copies picked by slot width (see the grid breakpoints in redesign.css).
+const SLOT_SIZES = {
+  featured: "(max-width: 960px) 100vw, 660px",
+  card: "(max-width: 640px) 100vw, (max-width: 960px) 50vw, 380px",
+  pair: "(max-width: 640px) 100vw, (max-width: 960px) 50vw, 580px",
+  // Android cards show three phone screens side by side.
+  phone: "(max-width: 640px) 33vw, (max-width: 960px) 17vw, 190px"
+};
+
+function Media({ project, sizes }) {
   const image = project.images[0];
   return (
     <ProofImage
       src={imageSrc(image)}
       alt={imageAlt(image, `${project.name} screenshot`)}
       caption={imageCaption(image, project.summary)}
+      sizes={sizes}
     />
   );
 }
@@ -191,7 +201,7 @@ function FeaturedBuild({ project }) {
   return (
     <article className="projects-featured">
       <div className="projects-featured__media">
-        <Media project={project} />
+        <Media project={project} sizes={SLOT_SIZES.featured} />
       </div>
       <div className="projects-featured__copy">
         <p className="projects-kicker">{project.type} · {project.stage}</p>
@@ -205,7 +215,7 @@ function FeaturedBuild({ project }) {
   );
 }
 
-function BuildCard({ project }) {
+function BuildCard({ project, pair = false }) {
   const isMobileApp = project.type === "Android app";
   return (
     <li className={["projects-build", isMobileApp ? "projects-build--mobile" : "", project.thumbFit ? `projects-build--${project.thumbFit}` : ""].filter(Boolean).join(" ")}>
@@ -218,10 +228,11 @@ function BuildCard({ project }) {
               src={imageSrc(image)}
               alt={imageAlt(image, `${project.name} screen ${index + 1}`)}
               caption={imageCaption(image, project.summary)}
+              sizes={SLOT_SIZES.phone}
             />
           ))
         ) : (
-          <Media project={project} />
+          <Media project={project} sizes={pair ? SLOT_SIZES.pair : SLOT_SIZES.card} />
         )}
       </div>
       <p className="projects-kicker">{project.type} · {project.stage}</p>
@@ -307,7 +318,7 @@ export default function AIProjectsPage() {
               <p>Shipped sites and apps outside my day job, built AI-assisted from idea to release.</p>
             </header>
             <ul className="projects-builds projects-builds--pairs">
-              {productBuilds.map((project) => <BuildCard project={project} key={project.name} />)}
+              {productBuilds.map((project) => <BuildCard project={project} pair key={project.name} />)}
             </ul>
 
             <aside className="projects-github" aria-labelledby="projects-github-title">
