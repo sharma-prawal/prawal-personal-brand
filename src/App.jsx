@@ -232,10 +232,15 @@ function AppShell() {
   useEffect(() => {
     if (!openTopMenu) return undefined;
     const handler = (event) => {
-      if (event.key === "Escape" || (event.type === "pointerdown" && !topNavRef.current?.contains(event.target))) {
-        closeTopMenu();
-        if (topNavRef.current?.contains(document.activeElement)) document.activeElement.blur();
-      }
+      const nav = topNavRef.current;
+      if (event.type === "keydown" && event.key !== "Escape") return;
+      if (event.type === "pointerdown" && nav?.contains(event.target)) return;
+      // Escape from inside a dropdown returns focus to the button that opened it,
+      // rather than dropping it on the document body.
+      const trigger = nav?.querySelector(".topbar-nav-group.is-open > button");
+      const focusInside = nav?.contains(document.activeElement);
+      closeTopMenu();
+      if (event.type === "keydown" && focusInside) trigger?.focus();
     };
     document.addEventListener("pointerdown", handler);
     document.addEventListener("keydown", handler);
@@ -291,8 +296,8 @@ function AppShell() {
                   className={isActive ? "active" : undefined}
                   type="button"
                   aria-current={isActive ? "page" : undefined}
-                  aria-haspopup="true"
                   aria-expanded={openTopMenu === item.label}
+                  aria-controls={`topbar-submenu-${item.path.replace(/\W+/g, "")}`}
                   onPointerDown={(event) => { topNavPointerTypeRef.current = event.pointerType; }}
                   onClick={(event) => {
                     const isKeyboardAction = event.detail === 0;
@@ -306,18 +311,20 @@ function AppShell() {
                     <ChevronDown size={14} aria-hidden="true" />
                   </span>
                 </button>
-                <div className="topbar-submenu" role="menu" aria-label={`${item.label} pages`}>
+                {/* Disclosure navigation: a button that shows a list of ordinary
+                    links, so Tab/Shift+Tab move through them and Escape returns
+                    to the button. Not an ARIA menu, which would promise arrow keys. */}
+                <div className="topbar-submenu" id={`topbar-submenu-${item.path.replace(/\W+/g, "")}`}>
                   {item.children.map((child) => (
                     <Link
                       to={child.path}
                       key={child.path}
-                      role="menuitem"
-                      aria-label={`${child.label}: ${child.text}`}
+                      aria-current={location.pathname.startsWith(child.path) ? "page" : undefined}
                       className={location.pathname.startsWith(child.path) ? "active" : undefined}
                       onClick={closeTopMenu}
                     >
-                      <span aria-hidden="true">{child.label}</span>
-                      <small aria-hidden="true">{child.text}</small>
+                      <span>{child.label}</span>
+                      <small>{child.text}</small>
                     </Link>
                   ))}
                 </div>

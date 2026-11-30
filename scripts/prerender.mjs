@@ -6,7 +6,7 @@
 // app shell: it is served for unknown URLs, where the app renders its own
 // "Page not found" screen.
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -49,6 +49,26 @@ const seen = new Set();
 // JSON-LD can't be HTML-escaped; escaping "<" keeps a value from closing the tag.
 const jsonLd = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
 
+// Preload the two fonts every page's first screen uses (body text and the
+// serif headline), so text does not wait for the stylesheet to be parsed.
+// Vite fingerprints their file names, so find them in the build.
+const assetFiles = readdirSync(join(distDir, "assets"));
+const fontPreloads = [/^newsreader-latin-opsz-normal-[\w-]+\.woff2$/, /^ibm-plex-sans-latin-400-normal-[\w-]+\.woff2$/].map((pattern) => {
+  const file = assetFiles.find((name) => pattern.test(name));
+  if (!file) throw new Error(`prerender: no font file in dist/assets matches ${pattern}`);
+  return `<link rel="preload" as="font" type="font/woff2" href="/assets/${file}" crossorigin />`;
+});
+
+// The homepage portrait is its largest first-screen element. Preload the same
+// WebP copy the <img> will choose (sizes as in HERO_PORTRAIT_SIZES,
+// src/pages/ExecutivePage.jsx); other pages do not show it.
+const heroPreload = [
+  '<link rel="preload" as="image" type="image/webp" fetchpriority="high"',
+  '  href="/thumbs/media/profile/portrait-1400.jpg.webp"',
+  '  imagesrcset="/thumbs/media/profile/portrait-1400.jpg.webp 480w, /thumbs/media/profile/portrait-1400.jpg.1200.webp 1200w"',
+  '  imagesizes="(max-width: 760px) 100vw, 36vw" />'
+].join("\n    ");
+
 const pageUrl = (path) => (path === "/" ? `${siteUrl}/` : `${siteUrl}${path}`);
 
 for (const { path, title, description } of routes) {
@@ -67,6 +87,19 @@ for (const { path, title, description } of routes) {
   );
   html = replaceOnce(html, /(<meta\s+name="description"\s+content=")[^"]*"/, (_, start) => `${start}${escapeHtml(description)}"`, "meta description");
   html = replaceOnce(html, /(<meta property="og:url" content=")[^"]*"/, (_, start) => `${start}${url}"`, "og:url");
+  // Link previews (LinkedIn, Slack, X) read these, not <title>: without them a
+  // case study previews as the homepage. The homepage keeps the social copy
+  // written for it in index.html.
+  for (const [attr, name, value] of path === "/" ? [] : [
+    ["property", "og:title", title],
+    ["property", "og:description", description],
+    ["name", "twitter:title", title],
+    ["name", "twitter:description", description]
+  ]) {
+    html = replaceOnce(html, new RegExp(`(<meta ${attr}="${name}" content=")[^"]*"`), (_, start) => `${start}${escapeHtml(value)}"`, name);
+  }
+  const preloads = [...fontPreloads, ...(path === "/" ? [heroPreload] : [])];
+  html = replaceOnce(html, "</head>", () => `  ${preloads.join("\n    ")}\n  </head>`, "</head>");
   html = replaceOnce(html, '<div id="root"></div>', () => `<div id="root">${appHtml}</div>`, "empty #root");
 
   const file = path === "/" ? join(distDir, "index.html") : join(distDir, path.slice(1), "index.html");
@@ -74,11 +107,13 @@ for (const { path, title, description } of routes) {
   writeFileSync(file, html);
 }
 
-// Every pre-rendered page is a canonical URL, so the sitemap is the same list.
+// Every pre-rendered page is a canonical URL, so the sitemap is the same list,
+// plus the standalone framework page in public/ (it has its own canonical).
+const standalonePages = ["/ai-engineering-leadership-framework.html"];
 const sitemap = [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-  ...routes.map(({ path }) => `  <url><loc>${escapeHtml(pageUrl(path))}</loc></url>`),
+  ...[...routes.map(({ path }) => path), ...standalonePages].map((path) => `  <url><loc>${escapeHtml(pageUrl(path))}</loc></url>`),
   "</urlset>",
   ""
 ].join("\n");

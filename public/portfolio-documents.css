@@ -69,6 +69,18 @@ a:focus-visible {
   outline-offset: 4px;
 }
 
+/* Way back to the portfolio from the standalone HTML documents. Hidden in print. */
+.document-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(100%, 960px);
+  margin: 0 auto;
+  padding: 16px clamp(20px, 5vw, 54px) 0;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
 .eyebrow, .label {
   color: var(--accent);
   font-size: 0.84rem;
@@ -212,6 +224,8 @@ footer {
 
 @media print {
   :root { font-size: 11pt; }
+
+  .document-nav { display: none; }
 
   body {
     background: white;

@@ -21,8 +21,40 @@ const MAX_MESSAGES = 40;
 const REASONING_EFFORTS = new Set(["low", "medium", "high"]);
 const ROLES = new Set(["system", "user", "assistant"]);
 
-function error(status, message) {
-  return Response.json({ error: { message } }, { status });
+function error(status, message, headers) {
+  return Response.json({ error: { message } }, { status, headers });
+}
+
+// Request limits, so one visitor (or a script) can't spend the whole Groq
+// quota. They are kept in this function instance's memory: Vercel reuses a
+// warm instance for many requests, but several instances can run at once, so
+// these are a floor, not an exact global count. Groq's own per-model quota
+// remains the hard ceiling; a Vercel Firewall rate-limit rule on /api/chat is
+// the place for an exact limit.
+const CLIENT_LIMIT = 30; // requests per visitor per window (a model failover counts as one more)
+const CLIENT_WINDOW_MS = 10 * 60 * 1000;
+const GLOBAL_LIMIT = 600; // requests per instance per window
+const GLOBAL_WINDOW_MS = 60 * 60 * 1000;
+const clientHits = new Map(); // client key → timestamps inside the window
+let globalHits = [];
+
+function clientKey(request) {
+  return request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+}
+
+// Returns the seconds to wait, or 0 when the request may go ahead (and counts it).
+function rateLimit(key, now = Date.now()) {
+  globalHits = globalHits.filter((t) => now - t < GLOBAL_WINDOW_MS);
+  const hits = (clientHits.get(key) || []).filter((t) => now - t < CLIENT_WINDOW_MS);
+  if (hits.length >= CLIENT_LIMIT) return Math.ceil((hits[0] + CLIENT_WINDOW_MS - now) / 1000);
+  if (globalHits.length >= GLOBAL_LIMIT) return Math.ceil((globalHits[0] + GLOBAL_WINDOW_MS - now) / 1000);
+  hits.push(now);
+  globalHits.push(now);
+  clientHits.set(key, hits);
+  if (clientHits.size > 5000) {
+    for (const [k, times] of clientHits) if (now - times[times.length - 1] >= CLIENT_WINDOW_MS) clientHits.delete(k);
+  }
+  return 0;
 }
 
 function validContent(content) {
@@ -51,6 +83,13 @@ export async function POST(request) {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) return error(503, "The assistant is not configured (GROQ_API_KEY is not set).");
   if (crossOrigin(request)) return error(403, "Cross-origin requests are not allowed.");
+
+  // "X-Chat-Limit: site" tells the assistant this is the site's limit, not
+  // Groq's: trying another model would not help, so it answers offline instead.
+  const retryAfter = rateLimit(clientKey(request));
+  if (retryAfter) {
+    return error(429, "Too many requests. Try again shortly.", { "Retry-After": String(retryAfter), "X-Chat-Limit": "site" });
+  }
 
   const declared = Number(request.headers.get("content-length") || 0);
   if (declared > MAX_BODY_BYTES) return error(413, "Request body too large.");
