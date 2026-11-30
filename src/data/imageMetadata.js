@@ -42,3 +42,15 @@ export function imageCaption(image, fallback) {
 export function thumbSrc(src) {
   return /^\/media\/.+\.(png|jpe?g|webp)$/i.test(src) ? `/thumbs${src}.webp` : src;
 }
+
+// 1200px WebP copy for photos shown large (homepage cards). Pair it with
+// thumbSrc in a srcset so small screens still get the 480px file.
+export function displaySrc(src) {
+  return /^\/media\/.+\.(png|jpe?g|webp)$/i.test(src) ? `/thumbs${src}.1200.webp` : src;
+}
+
+/** srcset with the 480px thumbnail and the 1200px display copy, or undefined. */
+export function responsiveSrcSet(src) {
+  if (!/^\/media\/.+\.(png|jpe?g|webp)$/i.test(src)) return undefined;
+  return `${encodeURI(thumbSrc(src))} 480w, ${encodeURI(displaySrc(src))} 1200w`;
+}

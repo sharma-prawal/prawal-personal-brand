@@ -727,6 +727,13 @@ h1,
   margin-right: 6px;
 }
 
+@media (pointer: coarse) {
+  .proof-index a,
+  .proof-index-back {
+    min-height: 44px;
+  }
+}
+
 .proof-index-back:hover {
   background:rgba(var(--fg-rgb), 0.055);
   border-color:rgba(var(--fg-rgb), 0.14);
@@ -1837,10 +1844,20 @@ main {
   margin: 0;
 }
 
-.email-form-error {
+/* #b42318 is 6:1 on --paper; the old #e05252 was under 4.5:1 for small text. */
+.email-form-error,
+.form-field-error {
   font-size: 0.75rem;
-  color: #e05252;
+  color: #b42318;
   margin: 6px 0 0;
+}
+
+.form-field-error {
+  margin: 0;
+}
+
+.in-chat-email-form [aria-invalid="true"] {
+  border-color: #b42318;
 }
 
 /* Animations */

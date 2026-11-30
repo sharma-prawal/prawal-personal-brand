@@ -17,7 +17,7 @@ function Section({ id, title, children }) {
 function ExternalLink({ href, children }) {
   const internal = href.startsWith("/");
   return (
-    <a className="projects-link" href={href} target={internal ? undefined : "_blank"} rel={internal ? undefined : "noreferrer"}>
+    <a className="projects-link" href={href} target={internal ? undefined : "_blank"} rel={internal ? undefined : "noopener noreferrer"}>
       <span>{children}</span>
       <ArrowUpRight size={15} aria-hidden="true" />
     </a>

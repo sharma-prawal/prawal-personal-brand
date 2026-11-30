@@ -1348,6 +1348,19 @@
   min-height: 32px;
 }
 
+/* Touch screens: 44px rows, with less space between wrapped rows so the
+   group does not grow much taller. */
+@media (pointer: coarse) {
+  .projects-links {
+    row-gap: 0;
+    margin-top: 10px;
+  }
+
+  .projects-link {
+    min-height: 44px;
+  }
+}
+
 /* Domains: four short columns above the case list */
 .projects-domains {
   display: grid;

@@ -12,6 +12,7 @@ import {
 import { professionalCasesWithSlugs } from "../data/derived.js";
 import { awardAssets, conferenceAssets, professionalHighlights, profilePortrait } from "../data/mediaAssets.js";
 import { profile } from "../data/profile.js";
+import { responsiveSrcSet, thumbSrc } from "../data/imageMetadata.js";
 
 const featuredWork = professionalCasesWithSlugs.filter(({ preview }) => preview);
 
@@ -127,11 +128,20 @@ function Recognition() {
         {awardAssets.length} awards at Successive Digital since 2018, for delivery, client work and long-term ownership.
       </p>
       <ul className="home-recognition__list">
-        {awardGroups.map((group) => (
+        {awardGroups.map((group, index) => (
           <li key={group.label}>
             <Link to={group.to}>
               <span className="home-recognition__img">
-                <img src={encodeURI(group.src)} alt={group.alt} loading="lazy" decoding="async" />
+                <img
+                  src={encodeURI(thumbSrc(group.src))}
+                  srcSet={responsiveSrcSet(group.src)}
+                  sizes={index === 0 ? "(max-width: 860px) 100vw, 380px" : "(max-width: 860px) 50vw, 380px"}
+                  alt={group.alt}
+                  width="1200"
+                  height="900"
+                  loading="lazy"
+                  decoding="async"
+                />
               </span>
               <strong>{group.label}</strong>
               <span>{group.awards.length > 1 ? `${group.date} · ${group.awards.length} awards` : group.date}</span>
@@ -153,7 +163,16 @@ function FieldStrip() {
           <li className={lead ? "home-field__lead" : "home-field__support"} key={label}>
             <Link to={to}>
               <figure>
-                <img src={encodeURI(image.src)} alt={image.alt} loading="lazy" decoding="async" />
+                <img
+                  src={encodeURI(thumbSrc(image.src))}
+                  srcSet={responsiveSrcSet(image.src)}
+                  sizes={lead ? "(max-width: 760px) 100vw, 520px" : "(max-width: 760px) 50vw, 370px"}
+                  alt={image.alt}
+                  width={lead ? 1068 : 1200}
+                  height={lead ? 1232 : 900}
+                  loading="lazy"
+                  decoding="async"
+                />
                 <figcaption>
                   <span><strong>{label}</strong><span>{caption}</span></span>
                   <ArrowRight size={16} aria-hidden="true" />
@@ -174,7 +193,7 @@ function PullQuote() {
       <blockquote><p>{featuredQuote.quote}</p></blockquote>
       <div className="home-quote__by">
         <div className="home-quote__person">
-          {featuredQuote.photo ? <img src={featuredQuote.photo} alt="" loading="lazy" /> : null}
+          {featuredQuote.photo ? <img src={encodeURI(thumbSrc(featuredQuote.photo))} alt="" width="48" height="48" loading="lazy" decoding="async" /> : null}
           <div>
             <strong>{featuredQuote.name}</strong>
             <span>{featuredQuote.role}</span>
@@ -197,7 +216,7 @@ function Framework() {
         <p>{framework.subtitle}</p>
       </div>
       <div className="home-framework__actions">
-        <a className="secondary-link" href={framework.fallbackHref} target="_blank" rel="noreferrer">
+        <a className="secondary-link" href={framework.fallbackHref} target="_blank" rel="noopener noreferrer">
           Read the framework <ArrowUpRight size={16} aria-hidden="true" />
         </a>
         <a className="home-link" href={framework.downloadHref} download>
@@ -213,7 +232,7 @@ function Writing() {
     <section className="home-notes" aria-labelledby="home-writing-title">
       <header className="home-heading">
         <h2 id="home-writing-title">Writing</h2>
-        <a className="home-link" href={profile.linkedinActivity} target="_blank" rel="noreferrer">
+        <a className="home-link" href={profile.linkedinActivity} target="_blank" rel="noopener noreferrer">
           All posts <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </header>
@@ -221,7 +240,7 @@ function Writing() {
         {/* Newest first, like Recognition and the Awards page. */}
         {[...profile.writing].reverse().map((post) => (
           <li key={post.url}>
-            <a href={post.url} target="_blank" rel="noreferrer">
+            <a href={post.url} target="_blank" rel="noopener noreferrer">
               <span className="home-writing__date">{post.date}</span>
               <strong>{post.title}</strong>
               <ArrowUpRight size={16} aria-hidden="true" />

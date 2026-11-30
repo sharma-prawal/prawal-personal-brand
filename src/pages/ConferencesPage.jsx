@@ -121,7 +121,7 @@ export default function ConferencesPage() {
               </span>
               <p>
                 Also: dentsu&apos;s{" "}
-                <a href="https://www.linkedin.com/posts/sharma-prawal_chatgpt-generativeai-artificialintelligence-activity-7137813697678168065-F-03" target="_blank" rel="noreferrer">
+                <a href="https://www.linkedin.com/posts/sharma-prawal_chatgpt-generativeai-artificialintelligence-activity-7137813697678168065-F-03" target="_blank" rel="noopener noreferrer">
                   “Building Generative AI Solutions” hackathon
                 </a>{" "}
                 (November 2023), hosted by dentsu DevOps, Global Technology. Select the certificate to view it full size.

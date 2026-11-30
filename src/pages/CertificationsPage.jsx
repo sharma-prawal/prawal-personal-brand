@@ -208,8 +208,8 @@ export default function CertificationsPage() {
       >
         <div className="ledger-page">
           <p className="verify-links">
-            Verify them on <a href={profile.contact.credly} target="_blank" rel="noreferrer">Credly</a>, or see my 11 skill
-            certificates on <a href={profile.contact.hackerrank} target="_blank" rel="noreferrer">HackerRank</a>.
+            Verify them on <a href={profile.contact.credly} target="_blank" rel="noopener noreferrer">Credly</a>, or see my 11 skill
+            certificates on <a href={profile.contact.hackerrank} target="_blank" rel="noopener noreferrer">HackerRank</a>.
           </p>
 
           <dl className="home-facts" aria-label="Certifications at a glance">

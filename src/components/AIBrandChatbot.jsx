@@ -446,6 +446,17 @@ function getSandboxResponse(inputText) {
   };
 }
 
+// Field name → error message for the direct-message form; empty when valid.
+// Keys follow the form's field order, so the first key is the field to focus.
+function validateEmailForm({ name, email, message }) {
+  const errors = {};
+  if (!name.trim()) errors.name = "Enter your name.";
+  if (!email.trim()) errors.email = "Enter your email address.";
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = "Enter an email address like jane@company.com.";
+  if (!message.trim()) errors.message = "Enter a message.";
+  return errors;
+}
+
 export default function AIBrandChatbot({ downloadResume, generateExecutiveProfile }) {
   const [isOpen, setIsOpen] = useState(false);
   const panelRef = useRef(null);
@@ -525,6 +536,7 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
   const [emailForm, setEmailForm] = useState({ name: "", email: "", message: "" });
   const [emailFormVisible, setEmailFormVisible] = useState(false);
   const [emailFormStatus, setEmailFormStatus] = useState(null); // null | 'sending' | 'sent' | 'error'
+  const [emailFormErrors, setEmailFormErrors] = useState({}); // field name → message
   const [inputValue, setInputValue] = useState("");
   const [isPending, setIsPending] = useState(false);
   const [rateLimitAlert, setRateLimitAlert] = useState(false);
@@ -583,8 +595,23 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
     }
   }, [messages, isPending, isOpen]);
 
+  const updateEmailField = (field, value) => {
+    setEmailForm((prev) => ({ ...prev, [field]: value }));
+    // Clear a field's error as soon as it is edited; the rest wait for submit.
+    if (emailFormErrors[field]) setEmailFormErrors(({ [field]: _cleared, ...rest }) => rest);
+  };
+
   const handleEmailFormSubmit = async (e) => {
     e.preventDefault();
+    // The form is noValidate, so the errors show inline (and are read out with
+    // each field) instead of as the browser's own tooltip.
+    const errors = validateEmailForm(emailForm);
+    setEmailFormErrors(errors);
+    const firstInvalid = Object.keys(errors)[0];
+    if (firstInvalid) {
+      e.currentTarget.elements.namedItem(firstInvalid)?.focus();
+      return;
+    }
     setEmailFormStatus("sending");
     try {
       // Submit via Formspree (free tier) or replace endpoint
@@ -608,6 +635,7 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
     if (action.type === "email_form") {
       setEmailFormVisible(true);
       setEmailFormStatus(null);
+      setEmailFormErrors({});
       setEmailForm({ name: "", email: "", message: "" });
       // Append a bot message containing the email form
       setMessages((prev) => [
@@ -650,7 +678,7 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
         button.href = action.url;
         button.click();
       } else {
-        window.open(action.url, "_blank", "noreferrer");
+        window.open(action.url, "_blank", "noopener noreferrer");
       }
     }
   };
@@ -931,7 +959,7 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
                               </div>
                             </div>
                           ) : (
-                            <form onSubmit={handleEmailFormSubmit}>
+                            <form onSubmit={handleEmailFormSubmit} noValidate>
                               <h4>✉ Direct Message</h4>
                               <div className="form-group">
                                 <label htmlFor="cf-name">Your name</label>
@@ -940,9 +968,15 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
                                   type="text"
                                   placeholder="Jane Smith"
                                   required
+                                  name="name"
+                                  aria-invalid={emailFormErrors.name ? true : undefined}
+                                  aria-describedby={emailFormErrors.name ? "cf-name-error" : undefined}
                                   value={emailForm.name}
-                                  onChange={(e) => setEmailForm((p) => ({ ...p, name: e.target.value }))}
+                                  onChange={(e) => updateEmailField("name", e.target.value)}
                                 />
+                                {emailFormErrors.name ? (
+                                  <p id="cf-name-error" className="form-field-error">{emailFormErrors.name}</p>
+                                ) : null}
                               </div>
                               <div className="form-group">
                                 <label htmlFor="cf-email">Your email</label>
@@ -951,9 +985,15 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
                                   type="email"
                                   placeholder="jane@company.com"
                                   required
+                                  name="email"
+                                  aria-invalid={emailFormErrors.email ? true : undefined}
+                                  aria-describedby={emailFormErrors.email ? "cf-email-error" : undefined}
                                   value={emailForm.email}
-                                  onChange={(e) => setEmailForm((p) => ({ ...p, email: e.target.value }))}
+                                  onChange={(e) => updateEmailField("email", e.target.value)}
                                 />
+                                {emailFormErrors.email ? (
+                                  <p id="cf-email-error" className="form-field-error">{emailFormErrors.email}</p>
+                                ) : null}
                               </div>
                               <div className="form-group">
                                 <label htmlFor="cf-msg">Message</label>
@@ -962,12 +1002,18 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
                                   rows={3}
                                   placeholder="What would you like to discuss?"
                                   required
+                                  name="message"
+                                  aria-invalid={emailFormErrors.message ? true : undefined}
+                                  aria-describedby={emailFormErrors.message ? "cf-msg-error" : undefined}
                                   value={emailForm.message}
-                                  onChange={(e) => setEmailForm((p) => ({ ...p, message: e.target.value }))}
+                                  onChange={(e) => updateEmailField("message", e.target.value)}
                                 />
+                                {emailFormErrors.message ? (
+                                  <p id="cf-msg-error" className="form-field-error">{emailFormErrors.message}</p>
+                                ) : null}
                               </div>
                               {emailFormStatus === "error" && (
-                                <p className="email-form-error">Something went wrong. Try LinkedIn instead.</p>
+                                <p className="email-form-error" role="alert">Something went wrong. Try LinkedIn instead.</p>
                               )}
                               <div className="form-actions">
                                 <button

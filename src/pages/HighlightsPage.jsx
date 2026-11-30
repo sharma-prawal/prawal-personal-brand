@@ -69,7 +69,7 @@ function HighlightFeature({ highlight, reverse = false, priority = false }) {
         {highlight.links?.length ? (
           <div className="projects-links">
             {highlight.links.map((link) => (
-              <a className="projects-link" href={link.url} target="_blank" rel="noreferrer" key={link.url}>
+              <a className="projects-link" href={link.url} target="_blank" rel="noopener noreferrer" key={link.url}>
                 <span>{link.label}</span>
                 <DiagArrow size={14} />
               </a>

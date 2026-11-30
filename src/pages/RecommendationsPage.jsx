@@ -14,7 +14,7 @@ function LinkedInVerify({ url, compact = false }) {
     <a
       href={url}
       target="_blank"
-      rel="noreferrer"
+      rel="noopener noreferrer"
       className={`recommendation-verification recommendation-verification--link${compact ? " recommendation-verification--compact" : ""}`}
       aria-label="Verify on LinkedIn"
     >
@@ -109,7 +109,7 @@ export default function RecommendationsPage() {
               <h2 id="recs-all-title">More recommendations</h2>
               <p>
                 Taken from my public LinkedIn profile, where each one can be{" "}
-                <a className="inline-link" href={profile.profileUrl} target="_blank" rel="noreferrer">verified</a>.
+                <a className="inline-link" href={profile.profileUrl} target="_blank" rel="noopener noreferrer">verified</a>.
               </p>
             </header>
             <ol className="quote-rows">

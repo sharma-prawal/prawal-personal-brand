@@ -6,18 +6,26 @@
 // (see thumbSrc in src/data/imageMetadata.js). The build writes every one to
 // dist/thumbs; the dev server makes them on request. Originals are untouched
 // and still open in the lightbox.
+//
+// Each image also gets a 1200px "display" copy at /thumbs/media/a/b.jpg.1200.webp
+// (see displaySrc), for photos shown large, such as the homepage cards.
 import { mkdir, readdir, readFile } from 'node:fs/promises'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import sharp from 'sharp'
 
-const WIDTH = 480 // covers 240px frames on 2x screens
+// Published suffix → output width. Longest suffix first, so matching a request
+// path picks ".1200.webp" before ".webp".
+const SIZES = [
+  { suffix: '.1200.webp', width: 1200, quality: 76 }, // ~600px frames on 2x screens
+  { suffix: '.webp', width: 480, quality: 72 } // covers 240px frames on 2x screens
+]
 const RASTER = new Set(['.jpg', '.jpeg', '.png', '.webp'])
 
-function makeThumb(input) {
+function makeThumb(input, { width, quality }) {
   return sharp(input)
     .rotate() // respect EXIF orientation from phone photos
-    .resize({ width: WIDTH, withoutEnlargement: true })
-    .webp({ quality: 72 })
+    .resize({ width, withoutEnlargement: true })
+    .webp({ quality })
 }
 
 async function listImages(dir) {
@@ -40,13 +48,14 @@ export default function thumbnails({ publicDir = 'public', outDir = 'dist' } = {
     configureServer(server) {
       server.middlewares.use('/thumbs/', async (req, res, next) => {
         const path = decodeURIComponent(req.url.split('?')[0])
-        if (!path.startsWith('/media/') || !path.endsWith('.webp')) return next()
-        const source = resolve(publicDir, '.' + path.slice(0, -'.webp'.length))
+        const size = SIZES.find(({ suffix }) => path.endsWith(suffix))
+        if (!path.startsWith('/media/') || !size) return next()
+        const source = resolve(publicDir, '.' + path.slice(0, -size.suffix.length))
         if (!source.startsWith(mediaDir + sep)) return next()
         try {
-          if (!cache.has(source)) cache.set(source, await makeThumb(await readFile(source)).toBuffer())
+          if (!cache.has(path)) cache.set(path, await makeThumb(await readFile(source), size).toBuffer())
           res.setHeader('Content-Type', 'image/webp')
-          res.end(cache.get(source))
+          res.end(cache.get(path))
         } catch {
           next()
         }
@@ -58,16 +67,17 @@ export default function thumbnails({ publicDir = 'public', outDir = 'dist' } = {
     async closeBundle() {
       if (this.meta?.watchMode) return
       const images = await listImages(mediaDir)
-      const queue = [...images]
+      const queue = images.flatMap((source) => SIZES.map((size) => ({ source, size })))
+      const total = queue.length
       const worker = async () => {
-        for (let source = queue.shift(); source; source = queue.shift()) {
-          const target = join(outDir, 'thumbs', 'media', relative(mediaDir, source) + '.webp')
+        for (let job = queue.shift(); job; job = queue.shift()) {
+          const target = join(outDir, 'thumbs', 'media', relative(mediaDir, job.source) + job.size.suffix)
           await mkdir(dirname(target), { recursive: true })
-          await makeThumb(source).toFile(target)
+          await makeThumb(job.source, job.size).toFile(target)
         }
       }
       await Promise.all(Array.from({ length: 8 }, worker))
-      console.log(`thumbnails: wrote ${images.length} thumbnails`)
+      console.log(`thumbnails: wrote ${total} resized copies of ${images.length} images`)
     }
   }
 }

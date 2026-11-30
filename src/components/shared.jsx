@@ -602,7 +602,7 @@ export function MiniCase({ title, text, className }) {
 export function LinkedInButton({ compact = false }) {
   const button = (
     <Button asChild variant={compact ? "ghost" : "primary"} size={compact ? "compact" : "default"} className={compact ? "icon-link compact" : "primary-link linkedin-primary"}>
-      <a href={profile.contact.linkedin} target="_blank" rel="noreferrer">
+      <a href={profile.contact.linkedin} target="_blank" rel="noopener noreferrer">
         <Linkedin size={compact ? 16 : 18} />
         <span>{compact ? "LinkedIn" : "Connect on LinkedIn"}</span>
         <DiagArrow size={compact ? 14 : 16} />

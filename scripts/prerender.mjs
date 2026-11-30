@@ -12,10 +12,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = join(root, "dist");
 const ssrDir = join(root, "dist-ssr");
-const siteUrl = "https://prawalsharma.in";
-
 const template = readFileSync(join(distDir, "index.html"), "utf8");
-const { render, prerenderRoutes } = await import(pathToFileURL(join(ssrDir, "entry-server.js")).href);
+const { render, prerenderRoutes, homeStructuredData, SITE_URL: siteUrl } = await import(
+  pathToFileURL(join(ssrDir, "entry-server.js")).href
+);
 
 const escapeHtml = (value) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -29,14 +29,26 @@ function replaceOnce(html, pattern, replacement, label) {
 const routes = prerenderRoutes();
 const seen = new Set();
 
-for (const { path, title } of routes) {
+// JSON-LD can't be HTML-escaped; escaping "<" keeps a value from closing the tag.
+const jsonLd = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
+
+const pageUrl = (path) => (path === "/" ? `${siteUrl}/` : `${siteUrl}${path}`);
+
+for (const { path, title, description } of routes) {
   if (seen.has(path)) throw new Error(`prerender: duplicate route ${path}`);
   seen.add(path);
 
   const appHtml = await render(path);
-  const url = path === "/" ? `${siteUrl}/` : `${siteUrl}${path}`;
+  const url = pageUrl(path);
+  const structuredData = path === "/" ? `\n    ${jsonLd(homeStructuredData())}` : "";
   let html = template;
-  html = replaceOnce(html, /<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>\n    <link rel="canonical" href="${url}" />`, "<title>");
+  html = replaceOnce(
+    html,
+    /<title>[^<]*<\/title>/,
+    () => `<title>${escapeHtml(title)}</title>\n    <link rel="canonical" href="${url}" />${structuredData}`,
+    "<title>"
+  );
+  html = replaceOnce(html, /(<meta\s+name="description"\s+content=")[^"]*"/, (_, start) => `${start}${escapeHtml(description)}"`, "meta description");
   html = replaceOnce(html, /(<meta property="og:url" content=")[^"]*"/, (_, start) => `${start}${url}"`, "og:url");
   html = replaceOnce(html, '<div id="root"></div>', () => `<div id="root">${appHtml}</div>`, "empty #root");
 
@@ -45,5 +57,15 @@ for (const { path, title } of routes) {
   writeFileSync(file, html);
 }
 
+// Every pre-rendered page is a canonical URL, so the sitemap is the same list.
+const sitemap = [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+  ...routes.map(({ path }) => `  <url><loc>${escapeHtml(pageUrl(path))}</loc></url>`),
+  "</urlset>",
+  ""
+].join("\n");
+writeFileSync(join(distDir, "sitemap.xml"), sitemap);
+
 rmSync(ssrDir, { recursive: true, force: true });
-console.log(`prerender: wrote ${routes.length} pages`);
+console.log(`prerender: wrote ${routes.length} pages and sitemap.xml`);
