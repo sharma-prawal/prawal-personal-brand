@@ -231,7 +231,7 @@ export default function CertificationsPage() {
                 const signal = getCredentialSignal(cert);
                 return (
                   <li key={cert.id}>
-                    <div className="cert-grid__img"><ProofImage src={cert.src} alt={cert.alt} caption={cert.caption} eager /></div>
+                    <div className="cert-grid__img"><ProofImage src={cert.src} alt={cert.alt} caption={cert.caption} sizes="(max-width: 760px) 100vw, 380px" eager /></div>
                     <span className="photo-pair__meta">{cert.provider}</span>
                     <strong>{cert.title}</strong>
                     <span className="cert-grid__dates">{featuredCertificateDates[cert.title]}</span>

@@ -38,6 +38,9 @@ function MapLabel({ x, y, anchor, label, textFill, chipStroke, weight, spacing, 
   );
 }
 
+// Same slot as the conferences feature: full width below 960px, about 690px beside the copy.
+const FEATURE_SIZES = "(max-width: 960px) 100vw, 690px";
+
 function HighlightFeature({ highlight, reverse = false, priority = false }) {
   if (!highlight) return null;
   const id = projectSlug(highlight.title);
@@ -46,12 +49,14 @@ function HighlightFeature({ highlight, reverse = false, priority = false }) {
       <div className={`conf-feature__media${highlight.title === "Book Contributor" ? " conf-feature__media--publication" : ""}`}>
         <ImageCarousel
           images={highlight.images}
+          sizes={FEATURE_SIZES}
           onSlideClick={(e) => { const btn = e.currentTarget.querySelector(".proof-image-button"); if (btn) btn.click(); }}
           renderImage={(image) => (
             <ProofImage
               src={imageSrc(image)}
               alt={imageAlt(image, `${highlight.title} photo`)}
               caption={imageCaption(image, highlight.context)}
+              sizes={FEATURE_SIZES}
               priority={priority}
               eager={priority}
             />

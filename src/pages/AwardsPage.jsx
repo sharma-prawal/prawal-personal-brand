@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { PageFrame, Reveal } from "../components/shared.jsx";
-import { imageSrc, thumbSrc } from "../data/imageMetadata.js";
+import { imageSrc, responsiveSrcSet, smallThumbSrc, thumbSrc, thumbSrcSet } from "../data/imageMetadata.js";
 import { awardAssets } from "../data/mediaAssets.js";
 import OverlayDialog from "../components/OverlayDialog.jsx";
 import { projectSlug } from "../data/derived.js";
@@ -40,7 +40,7 @@ function AwardProofViewer({ award, signal, onClose, returnFocusRef }) {
         </button>
         <div className="award-modal__stage">
           <div className="award-artifact-stage award-artifact-stage--modal">
-            {activeImage && <img key={imageSrc(activeImage)} src={imageSrc(activeImage)} alt={activeImage.alt || award.title} />}
+            {activeImage && <img key={imageSrc(activeImage)} src={encodeURI(imageSrc(activeImage))} alt={activeImage.alt || award.title} />}
           </div>
         </div>
 
@@ -71,7 +71,7 @@ function AwardProofViewer({ award, signal, onClose, returnFocusRef }) {
                 aria-label={`Show photo ${idx + 1} of ${award.images.length}`}
                 aria-pressed={idx === activeImageIndex}
               >
-                <img src={thumbSrc(imageSrc(img))} alt="" />
+                <img src={encodeURI(smallThumbSrc(imageSrc(img)))} alt="" />
               </button>
             ))}
           </div>
@@ -125,9 +125,22 @@ export default function AwardsPage() {
               <ul className="photo-pair">
                 {recent.map((award) => (
                   <li key={award.title} id={awardId(award)}>
-                    <button type="button" onClick={(event) => openAward(event, award)} aria-label={`View ${award.title}`}>
+                    {/* No aria-label: the button is named by its visible text, so
+                        voice-control users can say what they see. The photo is
+                        described in the viewer this button opens. */}
+                    <button type="button" onClick={(event) => openAward(event, award)}>
                       <span className="photo-pair__img">
-                        {award.images?.[0] ? <img src={imageSrc(award.images[0])} alt={award.images[0].alt || award.title} /> : null}
+                        {award.images?.[0] ? (
+                          <img
+                            src={encodeURI(thumbSrc(imageSrc(award.images[0])))}
+                            srcSet={responsiveSrcSet(imageSrc(award.images[0]))}
+                            sizes="(max-width: 760px) 100vw, 580px"
+                            alt=""
+                            width="800"
+                            height="600"
+                            decoding="async"
+                          />
+                        ) : null}
                       </span>
                       <span className="photo-pair__meta">{award.date}</span>
                       <strong>{award.title}</strong>
@@ -157,7 +170,7 @@ export default function AwardsPage() {
                       </span>
                       <span className="ledger-rows__tag">{signal.signal}</span>
                       <span className="ledger-rows__thumb">
-                        {award.images?.[0] ? <img src={thumbSrc(imageSrc(award.images[0]))} alt="" loading="lazy" /> : null}
+                        {award.images?.[0] ? <img src={encodeURI(thumbSrc(imageSrc(award.images[0])))} srcSet={thumbSrcSet(imageSrc(award.images[0]))} sizes="120px" alt="" loading="lazy" decoding="async" /> : null}
                       </span>
                     </button>
                   </li>

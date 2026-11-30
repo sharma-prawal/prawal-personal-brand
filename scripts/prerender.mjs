@@ -6,6 +6,7 @@
 // app shell: it is served for unknown URLs, where the app renders its own
 // "Page not found" screen.
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -30,7 +31,7 @@ for (const [, attrs, body] of template.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/s
     throw new Error(`prerender: an inline script in index.html changed. Put ${hash} in script-src in vercel.json (and remove the old hash).`);
   }
 }
-const { render, prerenderRoutes, homeStructuredData, SITE_URL: siteUrl } = await import(
+const { render, prerenderRoutes, homeStructuredData, pageStructuredData, SITE_URL: siteUrl } = await import(
   pathToFileURL(join(ssrDir, "entry-server.js")).href
 );
 
@@ -61,13 +62,14 @@ const fontPreloads = [/^newsreader-latin-opsz-normal-[\w-]+\.woff2$/, /^ibm-plex
 
 const pageUrl = (path) => (path === "/" ? `${siteUrl}/` : `${siteUrl}${path}`);
 
-for (const { path, title, description } of routes) {
+for (const route of routes) {
+  const { path, title, description } = route;
   if (seen.has(path)) throw new Error(`prerender: duplicate route ${path}`);
   seen.add(path);
 
   const appHtml = await render(path);
   const url = pageUrl(path);
-  const structuredData = path === "/" ? `\n    ${jsonLd(homeStructuredData())}` : "";
+  const structuredData = `\n    ${jsonLd(path === "/" ? homeStructuredData() : pageStructuredData(route))}`;
   let html = template;
   html = replaceOnce(
     html,
@@ -101,10 +103,22 @@ for (const { path, title, description } of routes) {
 // Every pre-rendered page is a canonical URL, so the sitemap is the same list,
 // plus the standalone framework page in public/ (it has its own canonical).
 const standalonePages = ["/ai-engineering-leadership-framework.html"];
+// <lastmod>: the date of the last commit that touched the site's content, or
+// the build date where there is no git history (Vercel CLI uploads skip .git,
+// and the site is deployed only when its content changes).
+const lastmod = (() => {
+  try {
+    const date = execFileSync("git", ["log", "-1", "--format=%cs", "--", "src", "public"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+  } catch {
+    // no git: fall through to the build date
+  }
+  return new Date().toISOString().slice(0, 10);
+})();
 const sitemap = [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-  ...[...routes.map(({ path }) => path), ...standalonePages].map((path) => `  <url><loc>${escapeHtml(pageUrl(path))}</loc></url>`),
+  ...[...routes.map(({ path }) => path), ...standalonePages].map((path) => `  <url><loc>${escapeHtml(pageUrl(path))}</loc><lastmod>${lastmod}</lastmod></url>`),
   "</urlset>",
   ""
 ].join("\n");

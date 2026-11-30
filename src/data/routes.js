@@ -46,13 +46,21 @@ export const professionalCasePath = (slug) => `/ai-projects/professional/${slug}
  * come from the data, so adding a project adds its page (and its sitemap entry)
  * without touching this file.
  */
+// The first raster/SVG image of a project, as a path, for its structured data.
+function caseImage(project) {
+  const first = project.images?.[0];
+  const src = typeof first === "string" ? first : first?.src;
+  return typeof src === "string" && src.startsWith("/") ? src : undefined;
+}
+
 export function prerenderRoutes() {
   return [
     ...Object.entries(pageTitles).map(([path, title]) => ({ path, title, description: pageDescriptions[path] || DEFAULT_DESCRIPTION })),
     ...aiProjectsWithSlugs.map((project) => ({
       path: projectCasePath(project.slug),
       title: `${project.name}${SITE_TITLE_SUFFIX}`,
-      description: clip(project.summary || DEFAULT_DESCRIPTION)
+      description: clip(project.summary || DEFAULT_DESCRIPTION),
+      caseStudy: { name: project.name, image: caseImage(project) }
     })),
     ...professionalCasesWithSlugs.map((project) => ({
       path: professionalCasePath(project.slug),
@@ -61,7 +69,8 @@ export function prerenderRoutes() {
         project.headline || project.outcome
           ? `${project.name} (${project.domain}), ${project.role || "case study"}: ${project.headline || project.outcome}`
           : DEFAULT_DESCRIPTION
-      )
+      ),
+      caseStudy: { name: project.name, image: caseImage(project) }
     }))
   ];
 }
