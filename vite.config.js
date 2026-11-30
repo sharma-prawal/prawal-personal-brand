@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
-import { copyFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync } from 'node:fs'
+import { extname, join, resolve, sep } from 'node:path'
 import { ViteImageOptimizer } from 'vite-plugin-image-optimizer'
 import thumbnails from './scripts/thumbnails-plugin.mjs'
 
@@ -12,6 +13,40 @@ const notFoundPage = {
   apply: (_config, { command, isSsrBuild }) => command === 'build' && !isSsrBuild,
   closeBundle() {
     copyFileSync('dist/index.html', 'dist/404.html')
+  }
+}
+
+// `vite preview` would answer /ai-projects with dist/index.html (the
+// pre-rendered homepage), so React hydrates the wrong page's HTML and throws
+// error #418. Serve the build the way Vercel does instead: /route gets
+// dist/route/index.html, /route/ redirects to /route (trailingSlash: false), and
+// a path with no file gets dist/404.html with a 404 status.
+const prerenderedPages = {
+  name: 'prerendered-pages',
+  configurePreviewServer(server) {
+    const distDir = resolve(server.config.root, server.config.build.outDir)
+    server.middlewares.use((req, res, next) => {
+      if (!['GET', 'HEAD'].includes(req.method)) return next()
+      const { pathname, search } = new URL(req.url, 'http://preview.local')
+      // Files (/assets/x.js, /media/a.jpg, /robots.txt), the API and the
+      // homepage are left to the default handlers.
+      if (pathname === '/' || pathname.startsWith('/api/') || extname(pathname)) return next()
+      if (pathname.endsWith('/')) {
+        res.statusCode = 308
+        res.setHeader('Location', pathname.replace(/\/+$/, '') + search)
+        return res.end()
+      }
+      let page
+      try {
+        page = resolve(distDir, '.' + decodeURIComponent(pathname), 'index.html')
+      } catch {
+        return next()
+      }
+      const found = page.startsWith(distDir + sep) && existsSync(page)
+      res.statusCode = found ? 200 : 404
+      res.setHeader('Content-Type', 'text/html; charset=utf-8')
+      res.end(req.method === 'HEAD' ? undefined : readFileSync(found ? page : join(distDir, '404.html')))
+    })
   }
 }
 
@@ -63,6 +98,7 @@ const apiChat = (env) => {
     return {
     plugins: [
       notFoundPage,
+      prerenderedPages,
       apiChat(env),
       thumbnails(),
       // The SSR build only renders HTML; the client build emits the images.

@@ -133,10 +133,10 @@ function DirectContactPanel() {
         <span className="direct-contact-panel__status" role="status">{copied ? "Copied" : ""}</span>
       </div>
       <ul className="direct-contact-panel__links">
-        <li><a href={profile.contact.linkedin} target="_blank" rel="noreferrer">LinkedIn</a></li>
-        <li><a href={profile.contact.github} target="_blank" rel="noreferrer">GitHub</a></li>
-        <li><a href={profile.contact.credly} target="_blank" rel="noreferrer">Credly</a></li>
-        <li><a href={profile.contact.hackerrank} target="_blank" rel="noreferrer">HackerRank</a></li>
+        <li><a href={profile.contact.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+        <li><a href={profile.contact.github} target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        <li><a href={profile.contact.credly} target="_blank" rel="noopener noreferrer">Credly</a></li>
+        <li><a href={profile.contact.hackerrank} target="_blank" rel="noopener noreferrer">HackerRank</a></li>
       </ul>
     </div>
   );

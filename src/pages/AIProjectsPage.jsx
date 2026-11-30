@@ -34,7 +34,7 @@ function TextLink({ href, to, children }) {
   if (!href) return null;
   const internal = href.startsWith("/");
   return (
-    <a className="projects-link" href={href} target={internal ? undefined : "_blank"} rel={internal ? undefined : "noreferrer"}>
+    <a className="projects-link" href={href} target={internal ? undefined : "_blank"} rel={internal ? undefined : "noopener noreferrer"}>
       <span>{children}</span>
       <ArrowUpRight size={15} aria-hidden="true" />
     </a>
@@ -174,15 +174,15 @@ function EarlierCase({ project, wide }) {
   );
 }
 
-function Media({ project, eager = false, priority = false }) {
+// Every photo here sits below the "Client systems" diagrams, so none is the
+// page's largest first paint: they all load lazily.
+function Media({ project }) {
   const image = project.images[0];
   return (
     <ProofImage
       src={imageSrc(image)}
       alt={imageAlt(image, `${project.name} screenshot`)}
       caption={imageCaption(image, project.summary)}
-      eager={eager}
-      priority={priority}
     />
   );
 }
@@ -191,7 +191,7 @@ function FeaturedBuild({ project }) {
   return (
     <article className="projects-featured">
       <div className="projects-featured__media">
-        <Media project={project} eager />
+        <Media project={project} />
       </div>
       <div className="projects-featured__copy">
         <p className="projects-kicker">{project.type} · {project.stage}</p>
@@ -205,7 +205,7 @@ function FeaturedBuild({ project }) {
   );
 }
 
-function BuildCard({ project, priority }) {
+function BuildCard({ project }) {
   const isMobileApp = project.type === "Android app";
   return (
     <li className={["projects-build", isMobileApp ? "projects-build--mobile" : "", project.thumbFit ? `projects-build--${project.thumbFit}` : ""].filter(Boolean).join(" ")}>
@@ -218,11 +218,10 @@ function BuildCard({ project, priority }) {
               src={imageSrc(image)}
               alt={imageAlt(image, `${project.name} screen ${index + 1}`)}
               caption={imageCaption(image, project.summary)}
-              eager
             />
           ))
         ) : (
-          <Media project={project} eager priority={priority} />
+          <Media project={project} />
         )}
       </div>
       <p className="projects-kicker">{project.type} · {project.stage}</p>
@@ -298,7 +297,7 @@ export default function AIProjectsPage() {
             </header>
             <FeaturedBuild project={featuredBuild} />
             <ul className="projects-builds">
-              {otherAiBuilds.map((project, index) => <BuildCard project={project} priority={index < 3} key={project.name} />)}
+              {otherAiBuilds.map((project) => <BuildCard project={project} key={project.name} />)}
             </ul>
           </Reveal>
 
