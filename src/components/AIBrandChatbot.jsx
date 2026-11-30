@@ -21,7 +21,7 @@ import { imageSrc } from "../data/imageMetadata.js";
 import { certificationAssets, featuredCertificationAssets } from "../data/certificationAssets.js";
 import { awardAssets, conferenceAssets, professionalHighlights } from "../data/mediaAssets.js";
 import { retrieveChunks, retrievalQuery, buildContext, debugLog, classifyIntent, namedChunks } from "../lib/chatbotRag.js";
-import { aiProjectsWithSlugs, professionalCasesWithSlugs } from "../data/derived.js";
+import { aiProjectsWithSlugs, homepageFeaturedCases, professionalCasesWithSlugs } from "../data/derived.js";
 import { projectCasePath, professionalCasePath } from "../data/routes.js";
 import { GROQ_MODELS } from "../lib/groqModels.js";
 
@@ -216,6 +216,8 @@ async function callLLMAPI(messages, onChunk, signal) {
       })
     });
     if (response.ok) break;
+    // The site's own request limit (api/chat.js): every model would refuse.
+    if (response.status === 429 && response.headers.get("X-Chat-Limit") === "site") throw new Error("RATE_LIMIT");
     const err = await response.json().catch(() => ({}));
     const msg = err.error?.message || "Failed to contact the assistant API";
     const isLast = index === GROQ_MODELS.length - 1;
@@ -268,7 +270,34 @@ const aiBuildLine = (p) =>
 const featuredCases = professionalCasesWithSlugs.filter((p) => p.featured);
 const AI_WORK_QUERY = /\b(ai|llm|llms|ml|machine learning|agents?|agentic|mcp|langgraph|rag|xgboost|github|repos?|proof of work|hands[- ]on|opspilot|jarvis)\b/i;
 
+// Questions about what the homepage shows have one right answer, so they never
+// go to the model: "Which two case studies are featured on the homepage?",
+// "What's under Selected work?". The list is the homepage's own.
+// "Featured" alone is not enough when the question is about AI work ("Which AI
+// projects are featured?"): that has its own answer.
+const HOMEPAGE_QUERY = /\b(home ?page|front page|landing page|main page|selected work)\b/i;
+const FEATURED_QUERY = /\b(featured|showcased?)\b/i;
+const HOMEPAGE_WORK_QUERY = /\b(case[- ]stud(y|ies)|projects?|work|clients?|systems?)\b/i;
+
+function getHomepageAnswer(inputText) {
+  const aboutHomepage = HOMEPAGE_QUERY.test(inputText) || (FEATURED_QUERY.test(inputText) && !AI_WORK_QUERY.test(inputText));
+  if (!aboutHomepage || !HOMEPAGE_WORK_QUERY.test(inputText)) return null;
+  const count = homepageFeaturedCases.length;
+  return {
+    text: `The homepage features ${count} client case ${count === 1 ? "study" : "studies"} under **Selected work**:\n\n${homepageFeaturedCases
+      .map((p) => `- [${p.name}](${professionalCasePath(p.slug)}): ${p.role}. ${p.preview.result}`)
+      .join("\n")}\n\nThe [Projects page](/ai-projects) has the rest, including his AI builds.`,
+    actions: [
+      ...homepageFeaturedCases.map((p) => ({ label: p.name, url: professionalCasePath(p.slug) })),
+      { label: "View all projects", url: "/ai-projects" }
+    ]
+  };
+}
+
 function getSandboxResponse(inputText) {
+  const homepageAnswer = getHomepageAnswer(inputText);
+  if (homepageAnswer) return homepageAnswer;
+
   const query = inputText.toLowerCase().trim();
   const intents = classifyIntent(inputText);
 
@@ -768,7 +797,11 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
 
     const history = [...messages, userMsg];
 
-    if (apiMode === "live") {
+    // Navigation questions about the homepage are answered from the page's own
+    // data, never by the model.
+    const directAnswer = getHomepageAnswer(text);
+
+    if (apiMode === "live" && !directAnswer) {
       const streamId = `model-${Date.now()}`;
       // Insert empty streaming placeholder immediately
       setMessages((prev) => [
@@ -807,8 +840,8 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
         setIsPending(false);
       }
     } else {
-      // Local Sandbox Engine — simulate character-by-character reveal
-      const sandboxRes = getSandboxResponse(text);
+      // Local Sandbox Engine (or a direct answer) — simulate character-by-character reveal
+      const sandboxRes = directAnswer || getSandboxResponse(text);
       const fullText = sandboxRes.text;
       const streamId = `model-${Date.now()}`;
       setMessages((prev) => [
@@ -837,7 +870,7 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
   };
 
   return (
-    <div className={`brand-chatbot ${isOpen ? "is-expanded" : "is-collapsed"}`} aria-label="Virtual Assistant">
+    <div className={`brand-chatbot ${isOpen ? "is-expanded" : "is-collapsed"}`}>
       <AnimatePresence>
         {isOpen && (
           <motion.div

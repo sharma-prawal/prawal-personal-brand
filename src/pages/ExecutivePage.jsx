@@ -9,12 +9,15 @@ import {
   ProofImage,
   ResumeDownloadButton
 } from "../components/shared.jsx";
-import { professionalCasesWithSlugs } from "../data/derived.js";
+import { homepageFeaturedCases } from "../data/derived.js";
 import { awardAssets, conferenceAssets, professionalHighlights, profilePortrait } from "../data/mediaAssets.js";
 import { profile } from "../data/profile.js";
 import { responsiveSrcSet, thumbSrc } from "../data/imageMetadata.js";
 
-const featuredWork = professionalCasesWithSlugs.filter(({ preview }) => preview);
+const featuredWork = homepageFeaturedCases;
+
+// Full width on phones; about a third of the page beside the headline above 760px.
+const HERO_PORTRAIT_SIZES = "(max-width: 760px) 100vw, 36vw";
 
 const fieldPhotos = [
   { records: conferenceAssets, title: "AI Impact Summit", photoIndex: 5, to: "/conferences#featured-event", label: "AI Impact Summit", caption: "Attending the 2026 summit.", lead: true },
@@ -72,7 +75,8 @@ function Hero() {
         </div>
       </div>
       <figure className="home-hero__portrait">
-        <ProofImage src={profilePortrait.src} alt={profilePortrait.alt} caption={profilePortrait.caption} priority />
+        {/* Keep sizes in step with the hero preload in scripts/prerender.mjs. */}
+        <ProofImage src={profilePortrait.src} alt={profilePortrait.alt} caption={profilePortrait.caption} priority sizes={HERO_PORTRAIT_SIZES} />
       </figure>
     </section>
   );
@@ -105,8 +109,8 @@ function SelectedWork() {
                 <p className="home-case__result"><KeepRanges text={result} /></p>
               </div>
               <SystemFlowPreview diagram={diagram} />
-              <Link className="home-link" to={`/ai-projects/professional/${project.slug}`} aria-label={`Read the ${title} case study`}>
-                Read the case study <ArrowRight size={16} aria-hidden="true" />
+              <Link className="home-link" to={`/ai-projects/professional/${project.slug}`}>
+                Read the {title} case study <ArrowRight size={16} aria-hidden="true" />
               </Link>
             </article>
           );

@@ -3,6 +3,17 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
 import App, { preloadRoute } from "./App.jsx";
+// Fonts are served from this site, not Google Fonts: a cross-origin
+// stylesheet blocked the first render. Latin files load first (the build
+// preloads two of them); the other subsets load only if a page needs them.
+import "@fontsource-variable/newsreader/opsz.css";
+import "@fontsource-variable/newsreader/opsz-italic.css";
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/400-italic.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
 import "./styles.css";
 import "./redesign.css";
 import "./theme-dark.css";

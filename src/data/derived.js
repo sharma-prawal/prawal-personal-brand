@@ -41,3 +41,7 @@ export const professionalCasesWithSlugs = profile.projects.map((project, index) 
   signal: `${project.domain} | ${project.meta}`,
   slug: project.slug || projectSlug(project.name)
 }));
+
+// The client case studies shown under "Selected work" on the homepage. The
+// assistant answers questions about the homepage from this same list.
+export const homepageFeaturedCases = professionalCasesWithSlugs.filter(({ preview }) => preview);
