@@ -20,7 +20,9 @@ import { profile } from "../data/profile.js";
 import { imageSrc } from "../data/imageMetadata.js";
 import { certificationAssets } from "../data/certificationAssets.js";
 import { awardAssets, conferenceAssets, professionalHighlights } from "../data/mediaAssets.js";
-import { retrieveChunks, buildContext, debugLog, classifyIntent } from "../lib/chatbotRag.js";
+import { retrieveChunks, retrievalQuery, buildContext, debugLog, classifyIntent } from "../lib/chatbotRag.js";
+import { aiProjectsWithSlugs, professionalCasesWithSlugs } from "../data/derived.js";
+import { projectCasePath, professionalCasePath } from "../data/routes.js";
 import { GROQ_MODELS } from "../lib/groqModels.js";
 
 // Whether the site was built with GROQ_API_KEY set (see vite.config.js). The
@@ -41,24 +43,30 @@ const debugMode = typeof window !== 'undefined' && new URLSearchParams(window.lo
 // The image list is only sent when the visitor asks to see something, and then
 // only the entries that match the question. Sending every path on the site with
 // every question cost ~5K tokens, over the free Groq tier's per-minute budget.
-const VISUAL_QUERY = /\b(photo|picture|image|pic|show|see|proof|certificate|badge|award|trophy|visit|event|conference)s?\b/i;
+const VISUAL_QUERY = /\b(photo|picture|image|pic|screenshot|show|see|proof|certificate|badge|award|trophy|visit|event|conference)s?\b/i;
 
 function generateVisualAssetsPrompt(queryText) {
   if (!VISUAL_QUERY.test(queryText)) return "";
   const words = queryText.toLowerCase().split(/\W+/).filter((w) => w.length > 3);
   const matches = (title) => words.some((w) => title.toLowerCase().includes(w));
+  const intents = classifyIntent(queryText);
 
   const groups = [
-    ["Highlights & Client Visits", professionalHighlights.map((h) => ({ title: h.title, images: h.images.map(imageSrc) }))],
-    ["Awards & Certificates", awardAssets.map((a) => ({ title: `${a.title}" (${a.issuer}, ${a.date})`, images: a.images.map(imageSrc) }))],
-    ["Conferences", conferenceAssets.map((c) => ({ title: `${c.title}" (${c.year})`, images: c.images.map(imageSrc) }))],
+    ["Projects", "project", aiProjectsWithSlugs.map((p) => ({ title: `${p.name}"`, images: p.images.slice(0, 1).map(imageSrc) }))],
+    ["Highlights & Client Visits", "highlight", professionalHighlights.map((h) => ({ title: h.title, images: h.images.map(imageSrc) }))],
+    ["Awards & Certificates", "award", awardAssets.map((a) => ({ title: `${a.title}" (${a.issuer}, ${a.date})`, images: a.images.map(imageSrc) }))],
+    ["Conferences", "conference", conferenceAssets.map((c) => ({ title: `${c.title}" (${c.year})`, images: c.images.map(imageSrc) }))],
     // Official certifications only; the 80+ course certificates are left out.
-    ["Certifications", certificationAssets.filter((c) => c.proctored).map((c) => ({ title: `${c.title}" (${c.provider})`, images: [c.src] }))]
+    ["Certifications", "certification", certificationAssets.filter((c) => c.proctored).map((c) => ({ title: `${c.title}" (${c.provider})`, images: [c.src] }))]
   ];
-  const anyMatch = groups.some(([, items]) => items.some((item) => matches(item.title)));
+  const anyMatch = groups.some(([, , items]) => items.some((item) => matches(item.title)));
+  // Without a title match, list only the groups the question is about, so
+  // "show me proof of his AI work" gets project screenshots, not award photos.
+  const onTopic = groups.filter(([, intent]) => intents.includes(intent));
+  const candidates = anyMatch || !onTopic.length ? groups : onTopic;
 
   let prompt = "\nVISUAL ASSETS (embed with exact Markdown: ![Caption](URL) — NEVER invent URLs):\n";
-  for (const [label, items] of groups) {
+  for (const [label, , items] of candidates) {
     // With a match, list only matching entries in full; otherwise one image per entry.
     const shown = anyMatch ? items.filter((item) => matches(item.title)) : items.map((item) => ({ ...item, images: item.images.slice(0, 1) }));
     if (!shown.length) continue;
@@ -85,17 +93,21 @@ GROUNDING RULES:
 3. NEVER invent metrics, dates, company names, or credentials not in the knowledge base.
 4. For resume requests: mention the Executive Profile and the Resume PDF (both downloadable in this chat).
 5. For contact requests: write one warm sentence, then stop — the action buttons handle LinkedIn and the contact form. Do NOT paste any URL in your text.
-6. For image/proof requests: embed ONLY exact paths from VISUAL ASSETS using ![Caption](URL). If no VISUAL ASSETS list is given, do not embed images.
+6. For image/photo requests: embed ONLY exact paths from VISUAL ASSETS using ![Caption](URL). If no VISUAL ASSETS list is given, do not embed images.
+7. Be specific. Answer with the most specific facts in the knowledge base: project names, what was built, the stack, the outcome. Do NOT fall back on the headline numbers (160K+ transactions, 20–30% productivity lift, 10 years) unless the question is about scale, impact or a summary of his profile.
+8. Write every link as Markdown, [label](url) — never a bare URL. Contact answers still carry no URLs (rule 5).
+9. Projects, AI work, "proof of work", "hands-on?", GitHub: name the concrete projects from the knowledge base (AI builds first), one line each on what it does and its stack. Link each project to its case study with the exact page path from the knowledge base, e.g. [OpsPilot AI](/ai-projects/opspilot-ai), and add its GitHub repo link when the knowledge base gives one. Never invent a path or URL.
 
 TONE: Warm, confident, conversational — like a well-briefed colleague, not a FAQ bot.
 
 RESPONSE FORMAT (this renders in a narrow mobile chat — follow strictly):
-- LENGTH: 60–90 words maximum. Most questions need 2–4 sentences only. If you exceed 100 words you are being verbose — cut it.
-- BULLETS: Use plain bullets only: "- fact." Maximum 4 bullets per response.
+- LENGTH: 60–90 words for most answers; up to 130 words when listing projects. Most questions need 2–4 sentences only.
+- BULLETS: Use plain bullets only: "- fact." Maximum 4 bullets, or 5 when listing projects.
 - NEVER use labeled bullets like "**Enterprise AI**: description" or "• Enterprise: text" or "**Cloud-native**: he has...". These render as a broken two-column layout on mobile. Instead write prose: "He led an AI adoption program at Successive Digital..."
 - NEVER use markdown headers (##). NEVER start a bullet with a bold category name followed by a colon.
 - "Who is / tell me about Prawal" → 3–4 sentences of flowing prose, no bullets.
-- "What has he done / what are his skills" → 3–4 plain bullets, each under 12 words.
+- "What are his skills" → 3–4 plain bullets, each under 12 words.
+- "What has he built / AI projects / proof of work" → one short lead sentence, then up to 5 bullets: "- [Project](/ai-projects/slug): what it does, key stack."
 - "How is he different / what makes him unique" → 2–3 sentences of prose, not a list.
 - Contact/reach → One sentence only. No URLs in text.
 - Never begin three sentences in a row with "Prawal" or "He" — vary sentence structure.
@@ -141,12 +153,14 @@ async function fetchImageAsBase64(src) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 async function callLLMAPI(messages, onChunk, signal) {
-  // 1. Find last user message
-  const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
-  const queryText = lastUserMsg?.text || '';
+  // 1. The question to retrieve for: the last user message, plus the one
+  //    before it when the last is a short follow-up ("is there a repo for it?").
+  const userTexts = messages.filter(m => m.role === 'user').map(m => m.text || '');
+  const queryText = userTexts[userTexts.length - 1] || '';
+  const searchText = retrievalQuery(userTexts);
 
   // 2. RAG retrieval — get the most relevant knowledge chunks
-  const retrievalResult = retrieveChunks(queryText, 7);
+  const retrievalResult = retrieveChunks(searchText, 8);
   const ragContext = buildContext(retrievalResult.results);
 
   // 3. Build focused system prompt with retrieved context
@@ -154,7 +168,7 @@ async function callLLMAPI(messages, onChunk, signal) {
 
   // 4. Debug log (enable with ?debug=1)
   if (debugMode) {
-    debugLog(queryText, retrievalResult, ragContext, null);
+    debugLog(searchText, retrievalResult, ragContext, null);
   }
 
   // 5. Vision: check if this is a cert-detail query needing image reading
@@ -195,7 +209,8 @@ async function callLLMAPI(messages, onChunk, signal) {
         model: candidate.id,
         messages: formatMessages(candidate.vision),
         temperature: 0.15,
-        max_tokens: 350,
+        // Room for a five-project list with links (api/chat.js caps at 512).
+        max_tokens: 450,
         stream: true,
         ...candidate.options
       })
@@ -234,7 +249,7 @@ async function callLLMAPI(messages, onChunk, signal) {
     }
   }
 
-  if (debugMode && accumulated) debugLog(queryText, retrievalResult, ragContext, accumulated);
+  if (debugMode && accumulated) debugLog(searchText, retrievalResult, ragContext, accumulated);
   return accumulated || "I'm sorry, I couldn't generate a response.";
 }
 // ─────────────────────────────────────────────────────────────────────────────
@@ -245,6 +260,13 @@ async function callLLMAPI(messages, onChunk, signal) {
 //
 // To add a new intent handler: add a case below and build from data files.
 // ─────────────────────────────────────────────────────────────────────────────
+
+// AI builds for the sandbox answers, in portfolio order, with case-study links.
+const aiBuilds = aiProjectsWithSlugs.filter((p) => p.group === "ai");
+const aiBuildLine = (p) =>
+  `- [${p.name}](${projectCasePath(p.slug)}) — ${p.type}, ${p.stage}: ${p.stack.slice(0, 4).join(", ")}${p.repo ? ` ([GitHub](${p.repo}))` : ""}`;
+const featuredCases = professionalCasesWithSlugs.filter((p) => p.featured);
+const AI_WORK_QUERY = /\b(ai|llm|llms|ml|machine learning|agents?|agentic|mcp|langgraph|rag|xgboost|github|repos?|proof of work|hands[- ]on|opspilot|jarvis)\b/i;
 
 function getSandboxResponse(inputText) {
   const query = inputText.toLowerCase().trim();
@@ -281,6 +303,21 @@ function getSandboxResponse(inputText) {
       actions: [
         { label: "Send a direct message", type: "email_form", icon: "mail" },
         { label: "Open LinkedIn", url: "https://www.linkedin.com/in/sharma-prawal/" }
+      ]
+    };
+  }
+
+  // ── AI work / proof of work ("what AI projects", "is he hands-on?") ──────
+  // Checked before experience: "proof of work in AI" is a projects question.
+  // Questions about AI certifications, awards, events or the framework keep their own answers.
+  const otherTopic = ["certification", "award", "conference", "recommendation", "education", "leadership"].some((i) => intents.includes(i));
+  if (AI_WORK_QUERY.test(query) && !otherTopic) {
+    return {
+      text: `Hands-on AI builds, each with its own case study:\n\n${aiBuilds.map(aiBuildLine).join("\n")}\n\nAt work he also runs his teams' AI adoption program (AI-assisted code review, debugging and documentation).`,
+      actions: [
+        { label: "View all projects", url: "/ai-projects" },
+        { label: "Download AI Framework PDF", url: "/ai-engineering-leadership-framework.pdf" },
+        { label: "Cloud & AI certifications", query: "What certifications does he have?" }
       ]
     };
   }
@@ -398,22 +435,10 @@ function getSandboxResponse(inputText) {
     };
   }
 
-  // ── AI-specific queries ("what has he done in AI world") ──────────────────
-  if (/\b(ai world|done in ai|ai work|ai contribution|what.*ai|how.*ai|ai career|ai adoption|ai framework|llm integration|xgboost)\b/i.test(query)) {
-    return {
-      text: "Two tracks — enterprise delivery and independent builds:\n\nAt Successive Digital (2023–2025): ran a structured AI adoption program — code review acceleration, AI-assisted debugging, documentation automation. Result: 20–30% team productivity lift. Guided schedule-intelligence, LLM and MCP integrations as proofs of concept. Created the AI Engineering Leadership Framework (clarify leverage → protect judgment → operationalize → prove outcomes).\n\nPersonally: XGBoost ML POC for datastream intelligence, this personal brand site (built AI-first), plus an RPG game, lovebook, visual novel, and notes app — all using AI as a genuine collaborator throughout design and build.",
-      actions: [
-        { label: "View AI projects", url: "/ai-projects" },
-        { label: "Download AI Framework PDF", url: "/ai-engineering-leadership-framework.pdf" },
-        { label: "Cloud & AI certifications", query: "What certifications does he have?" }
-      ]
-    };
-  }
-
   // ── Projects ──────────────────────────────────────────────────────────────
   if (intents.includes('project')) {
     return {
-      text: "Enterprise delivery (NDA-safe, evidence-backed):\n\n- Connectors Platform: data integration across 90+ sources — Facebook Ads, Google Campaign Manager, OAuth flows, taxonomy management\n- ACH Banking Platform: white-labeled debit tender with fraud detection, 160K+ daily transactions at 99.9% uptime\n- Data Serve Platform: centralized data layer across GCP, Azure ADLS, AWS S3, and Snowflake\n\nIndependent: school website, lovebook, RPG game, visual novel, notes app — all built AI-first.",
+      text: `Client work (NDA-safe case studies):\n\n${featuredCases.map((p) => `- [${p.name}](${professionalCasePath(p.slug)}): ${p.headline} ${p.preview?.result || ""}`.trim()).join("\n")}\n\nAI builds: ${aiBuilds.map((p) => `[${p.name}](${projectCasePath(p.slug)})`).join(", ")}.\n\nPersonal builds: The Series, a school website, an RPG, a visual novel, a lovebook and an Android notes app.`,
       actions: [
         { label: "View AI projects", url: "/ai-projects" },
         { label: "Cloud certifications", query: "What cloud certifications does he have?" }
@@ -821,7 +846,8 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
               <div className="chat-messages-container" role="log" aria-live="polite" aria-label="Conversation">
                 {messages.map((message) => {
                   const parseTextInline = (lineText) => {
-                    const inlineRegex = /(\*\*.*?\*\*)|(\*.*?\*)|(\`[^\`]+\`)|(\[.*?\]\(.*?\))/g;
+                    // The last group catches bare URLs the model writes without Markdown.
+                    const inlineRegex = /(\*\*.*?\*\*)|(\*.*?\*)|(\`[^\`]+\`)|(\[.*?\]\(.*?\))|(https?:\/\/[^\s<>()\]]*[^\s<>()\].,;:!?'"])/g;
                     const parts = lineText.split(inlineRegex);
 
                     return parts.map((part, idx) => {
@@ -855,6 +881,13 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
                              );
                            }
                         }
+                      }
+                      if (/^https?:\/\//.test(part)) {
+                        return (
+                          <a key={idx} href={part} target="_blank" rel="noopener noreferrer" className="chat-inline-link">
+                            {part.replace(/^https?:\/\/(www\.)?/, "")} <DiagArrow size={10} style={{ display: 'inline', marginLeft: '2px', verticalAlign: 'middle' }} />
+                          </a>
+                        );
                       }
                       return part;
                     });
@@ -907,7 +940,9 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
                       return (
                         <p key={lineIdx} className={isBullet ? "chat-bullet-line animate-fade-in" : "chat-paragraph-line"}>
                           {isBullet && <span className="bullet-dot">•</span>}
-                          {parseTextInline(cleanLine)}
+                          {/* One span, so links and bold text flow inline instead of
+                              each becoming a column of the flex row. */}
+                          {isBullet ? <span>{parseTextInline(cleanLine)}</span> : parseTextInline(cleanLine)}
                         </p>
                       );
                     });

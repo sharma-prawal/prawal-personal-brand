@@ -5,6 +5,7 @@
 //
 // Key exports:
 //   classifyIntent(query)         → string[]  detected intent categories
+//   retrievalQuery(userTexts)     → string    last question, plus the one before for short follow-ups
 //   retrieveChunks(query, topK)   → { results, intents, debug }
 //   buildContext(results, maxLen) → string    context block for the LLM prompt
 //   debugLog(...)                 → void      console-group debug output
@@ -22,7 +23,7 @@ const SYNONYMS = {
   leader: ['manager', 'director', 'head', 'vp', 'executive'],
 
   // Experience
-  experience: ['work', 'career', 'job', 'role', 'history', 'employment', 'tenure', 'worked'],
+  experience: ['career', 'job', 'role', 'work history', 'employment', 'tenure', 'worked'],
   successive: ['successive digital', 'company', 'employer', 'organization', 'organisation', 'current employer', 'where he works', 'last company', 'last organisation', 'last organization'],
 
   // Tech / skills
@@ -43,6 +44,9 @@ const SYNONYMS = {
   connectors: ['connectors platform', 'data integration', 'source integration', '90 sources', 'facebook ads'],
   banking: ['fintech', 'ach', 'payment', 'transaction', 'bim', 'enrollment', 'fraud'],
   'data platform': ['data serve', 'data refinery', 'pipeline', 'ingestion', 'snowflake'],
+  proof: ['proof of work', 'evidence', 'github', 'repo', 'repos', 'repository', 'source code', 'case study', 'demo', 'hands on', 'hands-on', 'side project', 'personal project'],
+  agent: ['agents', 'agentic', 'langgraph', 'tool calling', 'mcp', 'mcp server', 'assistant'],
+  rag: ['retrieval', 'pgvector', 'vector search', 'embeddings', 'hybrid search', 'runbooks'],
   media: ['dentsu', 'advertising', 'media domain', 'campaign'],
 
   // Certifications
@@ -77,69 +81,113 @@ const SYNONYMS = {
   resume: ['cv', 'pdf', 'download', 'ats resume', 'executive profile', 'curriculum vitae'],
 };
 
+// Words that carry no retrieval signal. Without this list "what", "has" and
+// "his" matched synonym phrases such as "what people say", so every "what …"
+// question pulled in the recommendations chunk.
+const STOPWORDS = new Set([
+  'the', 'and', 'for', 'are', 'was', 'were', 'has', 'have', 'had', 'did', 'does', 'his', 'him', 'her',
+  'its', 'any', 'can', 'you', 'your', 'what', 'which', 'who', 'whom', 'how', 'why', 'when', 'where',
+  'this', 'that', 'these', 'those', 'with', 'from', 'into', 'about', 'tell', 'show', 'give', 'list',
+  'some', 'all', 'there', 'their', 'them', 'they', 'out', 'more', 'most', 'just', 'also', 'like',
+  'please', 'would', 'could', 'should', 'will', 'been', 'being', 'than', 'then', 'only', 'very',
+  'prawal', 'sharma', 'he', 'me', 'him', 'i', 'my', 'our', 'get', 'got', 'done', 'doing', 'made'
+]);
+
 // ── Intent → category mapping ─────────────────────────────────────────────
+// Patterns match whole words or phrases (see matchesPhrase), so "app" no longer
+// matches "approach" and "work" no longer turns "proof of work" into a career
+// question.
 const INTENT_PATTERNS = [
-  { category: 'identity',        patterns: ['who is', 'about prawal', 'tell me about', 'prawal sharma', 'profile', 'bio', 'introduce', 'background', 'summary', 'summarize', 'overview', 'headline'] },
-  { category: 'experience',      patterns: ['experience', 'work', 'career', 'job', 'role', 'company', 'successive', 'tenure', 'years working', 'employment', 'history', 'current role', 'what does he do', 'what does prawal do', 'past role', 'previous role', 'organisation', 'organization', 'last org', 'last company', 'current company', 'current employer', 'employer', 'where he works', 'where does he work', 'works at', 'last job', 'current job', 'which company'] },
-  { category: 'project',         patterns: ['project', 'built', 'portfolio', 'case study', 'connectors', 'banking', 'ach', 'payment', 'data platform', 'data serve', 'data refinery', 'poc', 'app', 'media', 'fintech', 'transaction', 'truckboard', 'taxonomy', 'stormsmart', 'lovebook', 'rpg', 'notes app', 'school website', 'datastream', 'branding site', 'ai project', 'what did he build', 'delivered', 'ai world', 'done in ai', 'ai work', 'ai contributions', 'ai adoption', 'what ai', 'how ai', 'ai engineering', 'ai experience', 'ai framework', 'xgboost', 'llm integration', 'ai career'] },
-  { category: 'skill',           patterns: ['skill', 'tech stack', 'technology', 'technologies', 'programming', 'node', 'react', 'graphql', 'aws', 'azure', 'gcp', 'docker', 'mongodb', 'sql', 'backend', 'frontend', 'cloud', 'frameworks', 'expertise', 'proficiency', 'javascript', 'typescript', 'microservices', 'serverless', 'nestjs'] },
-  { category: 'certification',   patterns: ['certif', 'cert', 'credential', 'badge', 'exam', 'aws certified', 'azure certified', 'gcp certified', 'safe', 'agilist', 'hackerrank', 'scrum', 'qualified', '93 credentials', 'how many cert', 'cloud cert', 'proctored'] },
-  { category: 'award',           patterns: ['award', 'recognition', 'esop', 'employee of the year', 'outstanding contribution', 'star performer', 'longevity', 'exceptional performer', 'client happiness', 'trophy', 'honor', 'awarded', 'achievements'] },
-  { category: 'recommendation',  patterns: ['recommendation', 'testimonial', 'endorsement', 'reference', 'what people say', 'what colleagues say', 'linkedin review', 'feedback', 'what others think', 'peer feedback'] },
-  { category: 'education',       patterns: ['education', 'degree', 'btech', 'university', 'college', 'mdu', 'maharshi', 'studied', 'academic', 'graduation', 'gpa', 'score', 'marks', 'grade'] },
-  { category: 'conference',      patterns: ['conference', 'event', 'summit', 'symposium', 'expo', 'ai impact summit', 'aws symposium', 'mongodb.local', 'deloitte', 'iamai', 'convergence', 'unicommerce', 'attended', 'forum', 'meetup'] },
-  { category: 'contact',         patterns: ['contact', 'email', 'phone', 'reach', 'message', 'linkedin', 'talk', 'hire', 'connect', 'get in touch', 'how to reach', 'available for', 'open to', 'engage with'] },
-  { category: 'highlight',       patterns: ['usa', 'us visit', 'onsite', 'b1 b2', 'visa', 'travel', 'client visit', 'book', 'publication', 'author', 'subtle art', 'international', 'countries', 'phuket', 'nepal', 'vietnam', 'dubai'] },
-  { category: 'leadership',      patterns: ['leadership', 'how he leads', 'philosophy', 'management style', 'principles', 'framework', 'operating model', 'team', 'mentoring', 'approach', 'leadership os'] },
+  { category: 'identity',        patterns: ['who is', 'about prawal', 'tell me about him', 'prawal sharma', 'profile', 'bio', 'introduce', 'background', 'summary', 'summarize', 'overview', 'headline'] },
+  { category: 'experience',      patterns: ['experience', 'work experience', 'career', 'job', 'role', 'roles', 'successive', 'tenure', 'years working', 'employment', 'work history', 'career history', 'current role', 'what does he do', 'what does prawal do', 'past role', 'previous role', 'organisation', 'organization', 'last org', 'last company', 'current company', 'current employer', 'employer', 'where he works', 'where does he work', 'works at', 'worked at', 'last job', 'current job', 'which company', 'company', 'companies'] },
+  { category: 'project',         patterns: ['project', 'projects', 'built', 'build', 'builds', 'portfolio', 'case study', 'case studies', 'connectors', 'banking', 'ach', 'payment', 'payments', 'data platform', 'data serve', 'data refinery', 'poc', 'pocs', 'app', 'apps', 'fintech', 'transaction', 'truckboard', 'taxonomy', 'stormsmart', 'lovebook', 'rpg', 'notes app', 'school website', 'datastream', 'branding site', 'ai project', 'ai projects', 'what did he build', 'delivered', 'ai world', 'done in ai', 'ai work', 'ai contributions', 'ai adoption', 'ai engineering', 'ai experience', 'xgboost', 'llm integration', 'ai career',
+    // proof-of-work and hands-on AI questions
+    'proof of work', 'proof', 'evidence', 'hands on', 'hands-on', 'github', 'repo', 'repos', 'repository', 'source code', 'code', 'side project', 'side projects', 'personal project', 'personal projects', 'agent', 'agents', 'agentic', 'mcp', 'mcp server', 'langgraph', 'rag', 'llm', 'llms', 'ollama', 'pgvector', 'vector', 'embeddings', 'machine learning', 'ml', 'model', 'models', 'automation', 'game', 'games', 'website', 'demo', 'demos', 'shipped', 'prototype'] },
+  { category: 'skill',           patterns: ['skill', 'skills', 'tech stack', 'stack', 'technology', 'technologies', 'programming', 'node', 'react', 'graphql', 'aws', 'azure', 'gcp', 'docker', 'mongodb', 'sql', 'backend', 'frontend', 'cloud', 'frameworks', 'expertise', 'proficiency', 'javascript', 'typescript', 'microservices', 'serverless', 'nestjs', 'python'] },
+  { category: 'certification',   patterns: ['certification', 'certifications', 'certified', 'certificate', 'certificates', 'cert', 'certs', 'credential', 'credentials', 'badge', 'badges', 'exam', 'aws certified', 'azure certified', 'gcp certified', 'safe', 'agilist', 'hackerrank', 'scrum', 'qualified', 'how many cert', 'proctored'] },
+  { category: 'award',           patterns: ['award', 'awards', 'recognition', 'esop', 'employee of the year', 'outstanding contribution', 'star performer', 'longevity', 'exceptional performer', 'client happiness', 'trophy', 'honor', 'awarded', 'achievements'] },
+  { category: 'recommendation',  patterns: ['recommendation', 'recommendations', 'testimonial', 'testimonials', 'endorsement', 'endorsements', 'reference', 'references', 'what people say', 'what colleagues say', 'colleagues', 'coworkers', 'co-workers', 'peers', 'people say', 'others say', 'say about him', 'think of him', 'linkedin review', 'feedback', 'what others think', 'peer feedback'] },
+  { category: 'education',       patterns: ['education', 'degree', 'btech', 'b.tech', 'university', 'college', 'mdu', 'maharshi', 'studied', 'where did he study', 'what did he study', 'academic', 'graduation', 'graduate', 'gpa', 'marks', 'grade', 'qualification', 'qualifications'] },
+  { category: 'conference',      patterns: ['conference', 'conferences', 'event', 'events', 'summit', 'symposium', 'expo', 'ai impact summit', 'aws symposium', 'mongodb.local', 'deloitte', 'iamai', 'convergence', 'unicommerce', 'attended', 'forum', 'meetup'] },
+  { category: 'contact',         patterns: ['contact', 'email', 'phone', 'reach', 'reach out', 'message', 'linkedin', 'talk to', 'hire', 'connect', 'get in touch', 'how to reach', 'available for', 'open to', 'engage with'] },
+  { category: 'highlight',       patterns: ['usa', 'us visit', 'onsite', 'b1 b2', 'b1/b2', 'visa', 'travel', 'client visit', 'book', 'publication', 'author', 'subtle art', 'international', 'countries', 'phuket', 'nepal', 'vietnam', 'dubai'] },
+  { category: 'leadership',      patterns: ['leadership', 'how he leads', 'philosophy', 'management style', 'principles', 'framework', 'operating model', 'team', 'teams', 'mentoring', 'approach', 'leadership os'] },
   { category: 'resume',          patterns: ['resume', 'cv', 'pdf', 'download', 'ats'] },
 ];
 
-// ── Tokeniser ────────────────────────────────────────────────────────────────
+// ── Text helpers ─────────────────────────────────────────────────────────────
+// Patterns go through the same normalization, so "b1/b2" matches "B1 B2" and
+// "node.js" matches "Node.js?".
+const normalize = (text) => ` ${String(text).toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').trim()} `;
+
+// Whole-word / whole-phrase match against a normalized string.
+function matchesPhrase(normalizedText, phrase) {
+  return normalizedText.includes(normalize(phrase));
+}
+
+// Two-letter words that carry meaning here. Dropping every word under three
+// letters meant "AI" was never a search term.
+const SHORT_TERMS = new Set(['ai', 'ml', 'ui', 'ux', 'qa', 'hr', 'us', 'uk', 'sa', 'cv', 'js']);
+
 function tokenize(text) {
-  return text.toLowerCase().split(/\W+/).filter(w => w.length > 2);
+  return String(text).toLowerCase().split(/\W+/).filter(w => w.length > 2 || SHORT_TERMS.has(w));
+}
+
+function contentTokens(text) {
+  return tokenize(text).filter(w => !STOPWORDS.has(w));
 }
 
 // ── Expand query tokens with synonyms ────────────────────────────────────────
-function expandTokens(tokens) {
+// A group fires only when its key or one of its variants appears in the query
+// as a whole phrase; then the key and all variants are added.
+function expandTokens(query, tokens) {
+  const q = normalize(query);
   const expanded = new Set(tokens);
-  tokens.forEach(token => {
-    // Check if token matches any synonym key or value
-    Object.entries(SYNONYMS).forEach(([key, variants]) => {
-      const keyTokens = key.split(' ');
-      if (keyTokens.includes(token) || variants.some(v => v.split(' ').includes(token))) {
-        keyTokens.forEach(k => expanded.add(k));
-        variants.forEach(v => v.split(' ').forEach(w => expanded.add(w)));
-      }
-    });
+  Object.entries(SYNONYMS).forEach(([key, variants]) => {
+    if ([key, ...variants].some(v => matchesPhrase(q, v))) {
+      [key, ...variants].forEach(v => tokenize(v).forEach(w => {
+        if (!STOPWORDS.has(w)) expanded.add(w);
+      }));
+    }
   });
   return [...expanded];
 }
 
 // ── Classify intent ──────────────────────────────────────────────────────────
 export function classifyIntent(query) {
-  const q = query.toLowerCase();
+  const q = normalize(query);
   const intents = new Set();
   INTENT_PATTERNS.forEach(({ category, patterns }) => {
-    if (patterns.some(p => q.includes(p))) intents.add(category);
+    if (patterns.some(p => matchesPhrase(q, p))) intents.add(category);
+  });
+  // Naming a project or a person ("tell me about OpsPilot", "what did Amit
+  // Bora say") is a question about that chunk's category.
+  knowledgeBase.forEach(chunk => {
+    if (chunk.aliases?.some(a => matchesPhrase(q, a))) intents.add(chunk.category);
   });
   if (intents.size === 0) intents.add('identity');
   return [...intents];
 }
 
 // ── Score a single chunk ─────────────────────────────────────────────────────
-function scoreChunk(chunk, queryTokens, expandedTokens, intents) {
+function scoreChunk(chunk, normalizedQuery, queryTokens, expandedTokens, intents) {
   let score = 0;
+  const intentMatch = intents.includes(chunk.category);
 
   // 1. Category match with detected intent
-  if (intents.includes(chunk.category)) score += 8;
+  if (intentMatch) score += 8;
 
-  // 2. Keyword overlap (most reliable signal)
-  const chunkKwSet = new Set(chunk.keywords.join(' ').toLowerCase().split(/\W+/).filter(w => w.length > 2));
+  // 2. The query names this chunk's subject (project name, alias, person…)
+  const named = chunk.aliases?.some(a => matchesPhrase(normalizedQuery, a));
+  if (named) score += 30;
+
+  // 3. Keyword overlap (most reliable signal)
+  const chunkKwSet = new Set(tokenize(chunk.keywords.join(' ')));
   expandedTokens.forEach(token => {
     if (chunkKwSet.has(token)) score += 3;
   });
 
-  // 3. rawText and summary token overlap
+  // 4. rawText and summary token overlap
   const rawSet = new Set(tokenize(chunk.rawText));
   const summarySet = new Set(tokenize(chunk.summary));
   expandedTokens.forEach(token => {
@@ -147,54 +195,91 @@ function scoreChunk(chunk, queryTokens, expandedTokens, intents) {
     if (summarySet.has(token)) score += 2;
   });
 
-  // 4. Exact phrase in rawText (strong grounding signal)
+  // 5. Exact phrase in rawText (strong grounding signal)
   const phrase = queryTokens.join(' ');
   if (phrase.length > 4 && chunk.rawText.toLowerCase().includes(phrase)) score += 12;
 
-  // 5. Title token match
+  // 6. Title token match
   const titleSet = new Set(tokenize(chunk.title));
   expandedTokens.forEach(token => {
     if (titleSet.has(token)) score += 4;
   });
 
-  // 6. Priority boost (inverted: priority 1 = +7.5, priority 5 = +1.5)
-  score += (6 - chunk.priority) * 1.5;
+  // 7. Priority boost (priority 1 = +7.5, priority 5 = +1.5). Only for chunks
+  // in a category the question is about: before, the priority-1 headline
+  // chunks (160K transactions, 20–30% lift) won a place in every answer.
+  if (intentMatch) score += (6 - chunk.priority) * 1.5;
+
+  // 8. Shared words alone shouldn't let an off-topic chunk outrank on-topic
+  // ones ("where did he study" vs every "case study").
+  if (!intentMatch && !named) score *= 0.6;
 
   return score;
 }
 
+// Short follow-ups ("tell me more", "which one has a repo?") carry little
+// signal of their own; borrow the previous question's words for retrieval.
+const FOLLOW_UP = /\b(it|that|this|those|them|these|more|first|second|third|last|one|ones|the same|else|other|another)\b/i;
+
+export function retrievalQuery(userTexts) {
+  const [last = '', prev = ''] = [...userTexts].reverse();
+  if (!prev) return last;
+  const q = normalize(last);
+  if (knowledgeBase.some(c => c.aliases?.some(a => matchesPhrase(q, a)))) return last;
+  const ownSignal = contentTokens(last).length;
+  const hasOwnIntent = INTENT_PATTERNS.some(({ patterns }) => patterns.some(p => matchesPhrase(q, p)));
+  const isFollowUp = (FOLLOW_UP.test(last) && ownSignal <= 5) || (!hasOwnIntent && ownSignal <= 2);
+  return isFollowUp ? `${last} ${prev}` : last;
+}
+
 // ── Main retrieval ───────────────────────────────────────────────────────────
-export function retrieveChunks(query, topK = 7) {
-  const queryTokens = tokenize(query);
-  const expandedTokens = expandTokens(queryTokens);
+export function retrieveChunks(query, topK = 8) {
+  const normalizedQuery = normalize(query);
+  const queryTokens = contentTokens(query);
+  const expandedTokens = expandTokens(query, queryTokens);
   const intents = classifyIntent(query);
 
   const scored = knowledgeBase.map(chunk => ({
     chunk,
-    score: scoreChunk(chunk, queryTokens, expandedTokens, intents)
+    score: scoreChunk(chunk, normalizedQuery, queryTokens, expandedTokens, intents)
   })).sort((a, b) => b.score - a.score);
 
-  const results = scored.slice(0, topK).filter(r => r.score > 2);
+  // Keep at most two chunks per off-intent category so one noisy category
+  // (twenty recommendation quotes, forty course certificates) can't fill the
+  // context on its own.
+  const perCategory = {};
+  const results = [];
+  for (const entry of scored) {
+    if (results.length >= topK || entry.score <= 2) break;
+    const cat = entry.chunk.category;
+    const cap = intents.includes(cat) ? topK : 2;
+    if ((perCategory[cat] = (perCategory[cat] || 0) + 1) > cap) continue;
+    results.push(entry);
+  }
 
   return { results, intents, queryTokens, expandedTokens, topScore: scored[0]?.score ?? 0 };
 }
 
 // ── Build context string for LLM prompt ─────────────────────────────────────
-// maxChars guards against runaway context. Prefers full rawText, falls back to summary.
-export function buildContext(results, maxChars = 3500) {
+// The best few chunks go in full; the rest as summaries, so a question about
+// projects sees all of them instead of the first three long ones. maxChars
+// keeps the request inside the free Groq tier's per-minute token budget.
+export function buildContext(results, maxChars = 6000, fullCount = 4) {
   let context = '';
   let remaining = maxChars;
 
-  for (const { chunk } of results) {
-    const full = `\n[${chunk.title} | ${chunk.sourceSection}]\n${chunk.rawText}\n`;
-    const short = `\n[${chunk.title} | ${chunk.sourceSection}]\n${chunk.summary}\n`;
-    const block = full.length <= remaining ? full : (short.length <= remaining ? short : '');
+  results.forEach(({ chunk }, index) => {
+    if (remaining < 200) return;
+    const header = `\n[${chunk.title} | ${chunk.sourceSection} | page: ${chunk.sourceUrl}]\n`;
+    const full = `${header}${chunk.rawText}\n`;
+    const short = `${header}${chunk.summary}\n`;
+    const preferFull = index < fullCount;
+    const block = preferFull && full.length <= remaining ? full : (short.length <= remaining ? short : '');
     if (block) {
       context += block;
       remaining -= block.length;
     }
-    if (remaining < 200) break;
-  }
+  });
 
   return context.trim();
 }

@@ -3,13 +3,16 @@
 //
 // To ADD content: append a chunk object to the relevant section.
 // To UPDATE content: edit the rawText / summary / keywords of the matching chunk.
-// Chunk schema: { id, title, category, rawText, summary, keywords[], sourceSection, sourceUrl, priority }
+// Chunk schema: { id, title, category, rawText, summary, keywords[], aliases?[], sourceSection, sourceUrl, priority }
 // Priority: 1 = highest importance, 5 = lowest
+// aliases: names a visitor might use for the chunk's subject ("opspilot",
+// "jarvis"). A question that names one gets that chunk first.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { profile } from './profile.js';
 import { awardAssets, conferenceAssets, professionalHighlights, internationalExposure } from './mediaAssets.js';
-import { aiProjects } from './showcase.js';
+import { aiProjectsWithSlugs, professionalCasesWithSlugs } from './derived.js';
+import { projectCasePath, professionalCasePath } from './routes.js';
 import { certificationAssets, featuredCertificationAssets } from './certificationAssets.js';
 
 let _id = 0;
@@ -101,43 +104,101 @@ const experienceChunks = [currentEmployerChunk, ...profile.experience.flatMap((c
 )];
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SECTION 3 — PROJECTS (Professional case studies)
+// SECTION 3 — PROJECTS (client case studies, AI builds, personal builds)
 // ─────────────────────────────────────────────────────────────────────────────
 
-const professionalProjectChunks = profile.projects.map((project) => ({
+// Other names visitors use for a project. The project's own name is always an alias.
+const projectAliases = {
+  'OpsPilot AI': ['opspilot', 'ops pilot', 'incident investigation agent', 'rca agent'],
+  'J.A.R.V.I.S. Personal Assistant': ['jarvis', 'j a r v i s', 'daily briefing', 'briefing dashboard'],
+  'Data Refinery Connectors MCP Server': ['data refinery mcp', 'connectors mcp', 'databricks app', 'hackathon'],
+  'The Series': ['prawal the series', 'streaming portfolio', 'netflix style portfolio'],
+  'Sun Rise Model Public School Website': ['sun rise', 'sunrise', 'school website'],
+  'Interactive Lovebook Experience': ['lovebook', 'love book'],
+  'Anniversary RPG Web Game': ['rpg', 'anniversary game', 'web game'],
+  'Published Visual Novel Game': ['visual novel', 'itch io', 'itch.io'],
+  'Android Notes App': ['notes app', 'android app'],
+  'Personal Branding Site': ['this site', 'this website', 'branding site', 'personal brand site', 'portfolio site'],
+  'AI-Driven Datastream Intelligence POC': ['datastream intelligence', 'datastream poc', 'xgboost'],
+  'Data Refinery': ['data refinery', 'connectors platform', 'data serve', '90 sources'],
+  'ACH Payments Platform': ['ach', 'ach payments', 'payments platform', 'banking platform', 'bim'],
+  'Taxonomy': ['taxonomy'],
+  'TruckBoard': ['truckboard', 'truck board'],
+  'ACL URL Shortener': ['url shortener', 'acl'],
+  'StormSmart': ['stormsmart', 'storm smart'],
+  'Meeting Booking & HR Letter App': ['meeting booking', 'hr letter', 'hr letters']
+};
+const aliasesFor = (name) => [name.toLowerCase(), ...(projectAliases[name] || [])];
+
+const words = (text, min = 4, max = 15) => text.toLowerCase().split(/\W+/).filter(w => w.length > min).slice(0, max);
+
+const professionalProjectChunks = professionalCasesWithSlugs.map((project) => ({
   id: uid('project'),
-  title: project.name,
+  title: `${project.name} (client case study)`,
   category: 'project',
-  rawText: `${project.name} (${project.domain}). ${project.meta}. Role: ${project.role}. Systems: ${project.systems.join(', ')}. ${project.points.join(' ')} Outcome: ${project.outcome}`,
-  summary: `${project.name}: ${project.meta}. ${project.points[0]} Outcome: ${project.outcome}`,
+  rawText: `${project.name} — client case study (${project.domain}). ${project.meta}. Role: ${project.role}.${project.tenure ? ` Tenure: ${project.tenure}.` : ''}${project.team ? ` Team: ${project.team}.` : ''}${project.headline ? ` ${project.headline}` : ''}${project.context ? ` Context: ${project.context}` : ''} Systems: ${project.systems.join(', ')}. ${project.points.join(' ')} Outcome: ${project.outcome} Case study: ${professionalCasePath(project.slug)}`,
+  summary: `${project.name} (${project.domain}, ${project.role}): ${project.headline || project.points[0]} Outcome: ${project.outcome} Case study: ${professionalCasePath(project.slug)}`,
   keywords: [
     project.name.toLowerCase(), project.domain.toLowerCase(),
     project.meta.toLowerCase(), project.role.toLowerCase(),
+    'client project', 'case study', 'enterprise', 'professional',
     ...project.systems.map(s => s.toLowerCase()),
-    ...project.points.join(' ').toLowerCase().split(/\W+/).filter(w => w.length > 4).slice(0, 15)
+    ...words(project.points.join(' '))
   ],
-  sourceSection: 'Portfolio',
-  sourceUrl: '/ai-projects',
-  priority: 2
+  aliases: aliasesFor(project.name),
+  sourceSection: 'Portfolio — client case studies',
+  sourceUrl: professionalCasePath(project.slug),
+  priority: project.featured ? 2 : 3
 }));
 
-// AI / showcase projects
-const aiProjectChunks = aiProjects.map((project) => ({
+const groupLabel = { ai: 'AI build', product: 'Product build', fun: 'Personal build' };
+
+// Links a visitor can open to check the work: case study, repository, live site.
+const proofLinks = (project) => [
+  `Case study: ${projectCasePath(project.slug)}`,
+  project.repo ? `GitHub repo: ${project.repo}` : project.group === 'ai' && 'No public repo listed',
+  project.link && project.link !== '/' && `${project.linkLabel || 'Live link'}: ${project.link}`
+].filter(Boolean).join('. ');
+
+const aiProjectChunks = aiProjectsWithSlugs.map((project) => ({
   id: uid('project'),
-  title: project.name,
+  title: `${project.name} (${groupLabel[project.group] || 'Project'})`,
   category: 'project',
-  rawText: `${project.name} (${project.type}, status: ${project.stage}). ${project.summary} Problem: ${project.problem} Solution: ${project.solution} AI usage: ${project.aiUsage} Outcome: ${project.outcome} Stack: ${project.stack.join(', ')}.`,
-  summary: `${project.name}: ${project.summary} Stack: ${project.stack.join(', ')}.`,
+  rawText: `${project.name} — ${groupLabel[project.group] || 'project'} by Prawal (${project.type}, status: ${project.stage}). ${project.summary} Problem: ${project.problem} Solution: ${project.solution} AI usage: ${project.aiUsage} Outcome: ${project.outcome} Stack: ${project.stack.join(', ')}. ${proofLinks(project)}.`,
+  summary: `${project.name} (${project.type}, ${project.stage}): ${project.summary} Stack: ${project.stack.join(', ')}. ${proofLinks(project)}.`,
   keywords: [
     project.name.toLowerCase(), project.type.toLowerCase(), project.stage.toLowerCase(),
     ...project.stack.map(s => s.toLowerCase()),
-    'ai project', 'poc', 'live', 'portfolio',
-    ...project.summary.toLowerCase().split(/\W+/).filter(w => w.length > 4).slice(0, 12)
+    'project', 'portfolio', 'proof', 'case study', 'built',
+    ...(project.group === 'ai' ? ['ai project', 'ai build', 'hands on', 'proof of work', 'agent', 'llm'] : []),
+    ...(project.repo ? ['github', 'repo', 'source code'] : []),
+    ...(project.link ? ['live', 'demo'] : []),
+    ...words(`${project.summary} ${project.solution}`, 4, 20)
   ],
+  aliases: aliasesFor(project.name),
+  sourceSection: 'Portfolio — projects',
+  sourceUrl: projectCasePath(project.slug),
+  priority: project.group === 'ai' ? 1 : project.group === 'product' ? 2 : 3
+}));
+
+// One chunk that lists every build with its proof links, so "show me his AI
+// proof of work" gets the whole portfolio even when the per-project chunks
+// don't all fit in the context.
+const portfolioLine = (project) => `- ${project.name} (${project.type}, ${project.stage}): ${project.summary} Stack: ${project.stack.slice(0, 5).join(', ')}. ${proofLinks(project)}.`;
+const portfolioGroups = ['ai', 'product', 'fun'].map((group) => aiProjectsWithSlugs.filter((p) => p.group === group));
+
+const aiPortfolioChunk = {
+  id: uid('project'),
+  title: 'Hands-on AI Proof of Work — Project Portfolio',
+  category: 'project',
+  rawText: `Prawal builds hands-on, not just manages. All projects are on /ai-projects, each with its own case study.\nAI builds:\n${portfolioGroups[0].map(portfolioLine).join('\n')}\nProduct builds (AI-assisted):\n${portfolioGroups[1].map(p => `- ${p.name} (${p.type}, ${p.stage}). ${proofLinks(p)}.`).join('\n')}\nPersonal builds (AI-assisted):\n${portfolioGroups[2].map(p => `- ${p.name} (${p.type}, ${p.stage}). ${proofLinks(p)}.`).join('\n')}`,
+  summary: `AI builds: ${portfolioGroups[0].map(p => `${p.name} (${p.type}, ${projectCasePath(p.slug)}${p.repo ? `, repo ${p.repo}` : ''})`).join('; ')}. Also product builds (${portfolioGroups[1].map(p => p.name).join(', ')}) and personal builds (${portfolioGroups[2].map(p => p.name).join(', ')}).`,
+  keywords: ['proof of work', 'proof', 'evidence', 'hands on', 'hands-on', 'ai projects', 'ai project', 'ai build', 'ai builds', 'portfolio', 'projects', 'built', 'github', 'repo', 'repos', 'source code', 'agent', 'agents', 'agentic', 'mcp', 'langgraph', 'rag', 'llm', 'xgboost', 'side projects', 'personal projects', 'what has he built', 'ai work', 'done in ai', 'ai experience'],
+  aliases: ['proof of work', 'ai projects', 'ai portfolio'],
   sourceSection: 'Portfolio',
   sourceUrl: '/ai-projects',
-  priority: 2
-}));
+  priority: 1
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SECTION 4 — SKILLS
@@ -290,6 +351,7 @@ const recommendationChunks = (() => {
         rec.name.toLowerCase(), rec.role.toLowerCase(),
         ...rec.quote.toLowerCase().split(/\W+/).filter(w => w.length > 4).slice(0, 12)
       ],
+      aliases: [rec.name.toLowerCase()],
       sourceSection: 'Recommendations',
       sourceUrl: '/recommendations',
       priority: 3
@@ -310,7 +372,7 @@ const educationChunks = [
     category: 'education',
     rawText: `${profile.education.school}. Degree: ${profile.education.degree}. Period: ${profile.education.period}. Score: ${profile.education.score}.`,
     summary: `BTech in Computer Science from Maharshi Dayanand University (MDU), 2012–2016. Graduated with 78%.`,
-    keywords: ['education', 'degree', 'btech', 'computer science', 'maharshi dayanand', 'mdu', 'university', 'college', '78%', '78 percent', '2012', '2016', 'graduation', 'academic', 'studied', 'gpa', 'score'],
+    keywords: ['education', 'degree', 'btech', 'computer science', 'maharshi dayanand', 'mdu', 'university', 'college', '78%', '78 percent', '2012', '2016', 'graduation', 'academic', 'study', 'studied', 'gpa', 'score'],
     sourceSection: 'Journey',
     sourceUrl: '/journey',
     priority: 3
@@ -485,19 +547,20 @@ const personalChunks = [
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AI WORK SUMMARY — dedicated chunk for "what has he done in AI" queries
+// AI ADOPTION AT WORK — the enterprise side of "what has he done in AI".
+// The builds themselves are in aiPortfolioChunk and the per-project chunks.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const aiWorkChunk = {
+const aiAdoptionChunk = {
   id: uid('project'),
-  title: 'AI Work — Enterprise Adoption & Independent Builds',
+  title: 'AI Adoption at Successive Digital (team program)',
   category: 'project',
-  rawText: `At Successive Digital (2023-2025) Prawal ran a structured AI adoption program across engineering teams. Specific things done: code review acceleration using AI tools, AI-assisted debugging workflows, documentation automation. Measured outcome: 20-30% team productivity lift. He also guided schedule-intelligence, LLM and MCP integrations as proofs of concept, moving AI use from experiments to repeatable team habits. He built an AI Engineering Leadership Framework with four steps: first, clarify leverage by finding where AI removes real friction not where it sounds good; second, protect judgment by keeping architecture and security decisions with accountable engineers; third, operationalize by measuring velocity not demos; fourth, prove outcomes by tying AI adoption to cycle-time improvement. He holds the Claude Certified Architect – Foundations (Aug 2026) and AWS Certified AI Practitioner (May 2025) certifications. On the personal side, he built an XGBoost machine-learning POC for datastream pattern recognition and prediction. He also built this personal brand site AI-first using AI for UX decisions and iterative review. Other personal builds include an RPG web game, interactive lovebook, published visual novel on itch.io, and an Android notes app — all developed using AI as a collaborator throughout.`,
-  summary: `Enterprise AI: structured 20-30% productivity lift via AI tooling (2023-2025), LLM and MCP proofs of concept, AI Engineering Leadership Framework (4 steps). Independent: XGBoost ML POC, AI-first personal projects (branding site, RPG, lovebook, notes app, visual novel). Claude Certified Architect (2026) and AWS AI Practitioner (2025).`,
-  keywords: ['ai world', 'done in ai', 'ai work', 'what ai', 'ai contributions', 'ai experience', 'what has he done', 'ai career', 'llm', 'machine learning', 'xgboost', 'ai adoption', 'productivity lift', 'ai framework', 'ai practitioner', 'ai projects', 'intelligent automation', 'ai-assisted', 'ai engineering', 'ai tools', 'enterprise ai', 'ai integration', 'how ai'],
-  sourceSection: 'Portfolio',
-  sourceUrl: '/ai-projects',
-  priority: 1
+  rawText: `At Successive Digital (2023–2025) Prawal ran a structured AI adoption program across his engineering teams: AI-assisted code review, debugging workflows and documentation automation. Measured outcome: a 20–30% team productivity lift. He guided schedule-intelligence, LLM and MCP integrations as proofs of concept, two of which are on the site: the Data Refinery Connectors MCP Server (hackathon POC, ${projectCasePath(aiProjectsWithSlugs.find(p => p.name === 'Data Refinery Connectors MCP Server')?.slug)}) and the AI-Driven Datastream Intelligence POC (${projectCasePath(aiProjectsWithSlugs.find(p => p.name === 'AI-Driven Datastream Intelligence POC')?.slug)}). The approach is written up as his AI Engineering Leadership Framework: clarify leverage, protect judgment, operationalize, prove outcomes. Certifications: Claude Certified Architect – Foundations (Aug 2026) and AWS Certified AI Practitioner (May 2025).`,
+  summary: `Team AI adoption program at Successive Digital (2023–2025): AI-assisted code review, debugging and documentation; 20–30% productivity lift; LLM and MCP proofs of concept; AI Engineering Leadership Framework.`,
+  keywords: ['ai adoption', 'ai program', 'team', 'productivity lift', '20 30', 'enterprise ai', 'ai at work', 'ai tools', 'ai-assisted', 'ai engineering', 'code review', 'debugging', 'documentation', 'ai framework', 'ai practitioner', 'claude certified', 'how ai', 'ai experience'],
+  sourceSection: 'Executive',
+  sourceUrl: '/',
+  priority: 2
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -507,9 +570,10 @@ const aiWorkChunk = {
 export const knowledgeBase = [
   ...identityChunks,
   ...experienceChunks,
-  ...professionalProjectChunks,
-  aiWorkChunk,
+  aiPortfolioChunk,
   ...aiProjectChunks,
+  aiAdoptionChunk,
+  ...professionalProjectChunks,
   ...skillChunks,
   ...certChunks,
   ...awardChunks,
