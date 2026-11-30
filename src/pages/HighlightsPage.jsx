@@ -31,7 +31,7 @@ function MapLabel({ x, y, anchor, label, textFill, chipStroke, weight, spacing, 
   return (
     <>
       {box ? (
-        <rect x={box.x - 4} y={box.y - 1.5} width={box.width + 8} height={box.height + 3} rx="3" fill="rgba(251, 250, 246, 0.96)" stroke={chipStroke} strokeWidth="0.5" />
+        <rect x={box.x - 4} y={box.y - 1.5} width={box.width + 8} height={box.height + 3} rx="3" fill="var(--raised)" fillOpacity="0.96" stroke={chipStroke} strokeWidth="0.5" />
       ) : null}
       <text ref={textRef} x={x} y={y} fill={textFill} fontSize={size} fontWeight={weight} fontFamily="var(--font-sans)" letterSpacing={spacing} textAnchor={anchor}>{label}</text>
     </>
@@ -104,20 +104,20 @@ function GlobalRoutesMap() {
             <stop offset="100%" stopColor="var(--gold)" stopOpacity="0" />
           </radialGradient>
           <radialGradient id="glowPersonal" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(84, 79, 71, 0.35)" stopOpacity="1" />
-            <stop offset="100%" stopColor="rgba(84, 79, 71, 0)" stopOpacity="0" />
+            <stop offset="0%" stopColor="rgba(var(--ink-soft-rgb), 0.35)" stopOpacity="1" />
+            <stop offset="100%" stopColor="rgba(var(--ink-soft-rgb), 0)" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="routeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="var(--gold)" />
             <stop offset="50%" stopColor="var(--gold)" />
-            <stop offset="100%" stopColor="rgba(84, 79, 71, 0.4)" />
+            <stop offset="100%" stopColor="rgba(var(--ink-soft-rgb), 0.4)" />
           </linearGradient>
           <linearGradient id="routeGradPersonal" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="rgba(84, 79, 71, 0.85)" />
-            <stop offset="100%" stopColor="rgba(84, 79, 71, 0.35)" />
+            <stop offset="0%" stopColor="rgba(var(--ink-soft-rgb), 0.85)" />
+            <stop offset="100%" stopColor="rgba(var(--ink-soft-rgb), 0.35)" />
           </linearGradient>
         </defs>
-        <g stroke="rgba(23, 21, 15, 0.05)" strokeWidth="0.5">
+        <g stroke="rgba(var(--ink-rgb), 0.05)" strokeWidth="0.5">
           {Array.from({ length: 13 }).map((_, i) => <line key={`x-${i}`} x1={i * 30} y1="0" x2={i * 30} y2="260" />)}
           {Array.from({ length: 9 }).map((_, i) => <line key={`y-${i}`} x1="0" y1={i * 30} x2={380} y2={i * 30} />)}
         </g>
@@ -145,7 +145,7 @@ function GlobalRoutesMap() {
             <g key={`dot-${r.id}`} className="route-dot route-dot--professional">
               <circle cx={r.x} cy={r.y} r="10" fill="url(#glow)" className="pulse-glow" />
               <circle cx={r.x} cy={r.y} r="3.5" fill="var(--gold)" />
-              <MapLabel x={r.x + r.dx} y={r.y + r.dy} anchor={r.dx < 0 ? "end" : "start"} label={r.label} textFill="rgb(21, 94, 78)" chipStroke="rgba(21, 94, 78, 0.45)" weight="600" spacing="0.04em" />
+              <MapLabel x={r.x + r.dx} y={r.y + r.dy} anchor={r.dx < 0 ? "end" : "start"} label={r.label} textFill="rgb(var(--accent-text-rgb))" chipStroke="rgba(var(--accent-text-rgb), 0.45)" weight="600" spacing="0.04em" />
             </g>
           );
         })}
@@ -153,16 +153,16 @@ function GlobalRoutesMap() {
           return (
             <g key={`dot-${r.id}`} className="route-dot route-dot--personal">
               <circle cx={r.x} cy={r.y} r="9" fill="url(#glowPersonal)" className="pulse-glow" />
-              <circle cx={r.x} cy={r.y} r="2.5" fill="rgba(84, 79, 71, 0.9)" />
-              <MapLabel x={r.x + r.dx} y={r.y + r.dy} anchor={r.dx < 0 ? "end" : "start"} label={r.label} textFill="rgb(23, 21, 15)" chipStroke="rgba(23, 21, 15, 0.18)" weight="500" spacing="0.03em" />
+              <circle cx={r.x} cy={r.y} r="2.5" fill="rgba(var(--ink-soft-rgb), 0.9)" />
+              <MapLabel x={r.x + r.dx} y={r.y + r.dy} anchor={r.dx < 0 ? "end" : "start"} label={r.label} textFill="rgb(var(--ink-rgb))" chipStroke="rgba(var(--ink-rgb), 0.18)" weight="500" spacing="0.03em" />
             </g>
           );
         })}
         <g className="route-dot">
-          <circle cx={center.x} cy={center.y} r="14" fill="rgba(21, 94, 78, 0.14)" />
-          <circle cx={center.x} cy={center.y} r="4" fill="#fff" />
-          <circle cx={center.x} cy={center.y} r="2" fill="rgb(21, 94, 78)" />
-          <MapLabel x={center.x} y={center.y + 21} anchor="middle" label={center.label} textFill="rgb(23, 21, 15)" chipStroke="rgba(21, 94, 78, 0.35)" weight="600" spacing="0.08em" size={10} />
+          <circle cx={center.x} cy={center.y} r="14" fill="rgba(var(--accent-text-rgb), 0.14)" />
+          <circle cx={center.x} cy={center.y} r="4" fill="var(--raised)" />
+          <circle cx={center.x} cy={center.y} r="2" fill="rgb(var(--accent-text-rgb))" />
+          <MapLabel x={center.x} y={center.y + 21} anchor="middle" label={center.label} textFill="rgb(var(--ink-rgb))" chipStroke="rgba(var(--accent-text-rgb), 0.35)" weight="600" spacing="0.08em" size={10} />
         </g>
       </svg>
       <div className="global-routes-legend">

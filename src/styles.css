@@ -91,6 +91,24 @@ svg.lucide {
   --theme-accent-glow: transparent;
   --theme-accent-glow-strong: rgba(var(--accent-rgb), 0.35);
   --theme-accent-contrast: #ffffff;
+  /* Error text and invalid-field borders; #b42318 is 6:1 on --paper. */
+  --danger: #b42318;
+  /* Sticky bars over scrolling content */
+  --paper-glass: rgba(244, 241, 234, 0.92);
+  --sticky-shadow: 0 6px 14px -12px rgba(23, 21, 15, 0.35);
+  /* System diagrams and module sketches: a pale green plate, white nodes,
+     green linework. src/theme-dark.css redraws the same plate at night. */
+  --diagram-bg: #e9efe9;
+  --diagram-border: #cfdcd4;
+  --diagram-border-hover: #8fb3a3;
+  --diagram-node: #fbfaf6;
+  --diagram-node-stroke: #b4c8be;
+  --diagram-line: #1a6c5a;
+  --diagram-line-soft: #a3bcb1;
+  --diagram-on-line: #ffffff;
+  --diagram-label: #4a5a53;
+  --diagram-text: #17150f;
+  --timeline-marker: #6f978a;
 }
 
 * {
@@ -132,7 +150,7 @@ img {
   padding: 10px 16px;
   border-radius: var(--radius);
   background: rgb(var(--accent-deep-rgb));
-  color: #fff;
+  color: var(--theme-accent-contrast);
   font-weight: 500;
   transform: translateY(-160%);
   transition: transform 0.15s var(--ease);
@@ -661,9 +679,9 @@ h1,
   width: min(1200px, 100%);
   padding: 10px 0;
   border-block: 1px solid var(--line);
-  background: rgba(244, 241, 234, 0.92);
+  background: var(--paper-glass);
   backdrop-filter: blur(8px);
-  box-shadow: 0 6px 14px -12px rgba(23, 21, 15, 0.35);
+  box-shadow: var(--sticky-shadow);
 }
 
 .proof-index > div:first-child {
@@ -1562,7 +1580,7 @@ main {
 }
 
 .user-msg .msg-bubble a {
-  color: #ffffff;
+  color: var(--theme-accent-contrast);
 }
 
 /* Actions in Bubbles */
@@ -1844,11 +1862,11 @@ main {
   margin: 0;
 }
 
-/* #b42318 is 6:1 on --paper; the old #e05252 was under 4.5:1 for small text. */
+/* --danger passes AA on the panel; the old #e05252 was under 4.5:1. */
 .email-form-error,
 .form-field-error {
   font-size: 0.75rem;
-  color: #b42318;
+  color: var(--danger);
   margin: 6px 0 0;
 }
 
@@ -1857,7 +1875,7 @@ main {
 }
 
 .in-chat-email-form [aria-invalid="true"] {
-  border-color: #b42318;
+  border-color: var(--danger);
 }
 
 /* Animations */

@@ -1,0 +1,101 @@
+/* ─── Dark theme ─────────────────────────────────────────────────────────────
+   The same editorial page after dark: warm charcoal paper instead of cream,
+   lamp-lit off-white ink instead of near-black, and the green accent lifted
+   so it still reads as the one colour on the page. Everything else comes
+   from the tokens in styles.css, so components need no dark-specific rules
+   unless they paint a fixed colour.
+
+   Light is the default whatever the system setting. index.html applies a
+   stored "dark" choice before first paint; ThemeToggle in the header sets it.
+   Contrast on --paper: ink 15:1, ink-soft 8.9:1, ink-muted 6.7:1,
+   accent text 9:1; button text on the accent fill 7.1:1. */
+
+:root[data-color-scheme="dark"] {
+  color-scheme: dark;
+
+  --ink-rgb: 236, 231, 220;          /* #ece7dc, never pure white          */
+  --ink-soft-rgb: 186, 179, 166;     /* #bab3a6                            */
+  --ink-muted: #a39b8e;
+  --accent-deep-rgb: 90, 174, 149;   /* accent fill, dark text on top      */
+  --accent-rgb: 109, 188, 163;       /* hover / rules                      */
+  --accent-text-rgb: 127, 194, 173;  /* accent as text on charcoal         */
+
+  --paper: #15130f;
+  --paper-deep: #100e0b;
+  --raised: #1d1a15;
+  --paper-light: #201d18;
+  --paper-light-mid: #2a2620;
+  --paper-glass: rgba(21, 19, 15, 0.9);
+
+  --charcoal: #0b0a08;
+  --theme-accent-contrast: #10130f;
+  --danger: #f08a7c;
+
+  /* Depth on a dark page comes from lighter surfaces and hairlines; shadows
+     only need to be darker than the paper to read. */
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-lift: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --shadow-cinematic: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --sticky-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.8);
+
+  --diagram-bg: #17201b;
+  --diagram-border: #2b3a32;
+  --diagram-border-hover: #4c6d5f;
+  --diagram-node: #1f2823;
+  --diagram-node-stroke: #3e5449;
+  --diagram-line: #7fc2ad;
+  --diagram-line-soft: #4f685c;
+  --diagram-on-line: #10130f;
+  --diagram-label: #9db3a8;
+  --diagram-text: #e6e1d6;
+  --timeline-marker: #7fa596;
+}
+
+/* The certifications gallery remaps its tokens to dark-on-light ink; at
+   night it uses the page's own ink again. */
+:root[data-color-scheme="dark"] .certifications-gallery-wrapper {
+  --ink-soft: rgb(var(--ink-soft-rgb));
+  --ink-muted: #a39b8e;
+  --line: rgba(var(--ink-rgb), 0.13);
+  --line-strong: rgba(var(--ink-rgb), 0.24);
+}
+
+/* Photographs and screenshots are made for daylight: take the glare off
+   without greying them; hover shows them at full strength. :where() keeps
+   these at zero specificity, so any component rule that sets its own filter
+   (the phone screenshots' drop shadow, proof-image hover) still wins. */
+:where(:root[data-color-scheme="dark"] main img:not([src$=".svg"])) {
+  filter: brightness(0.92);
+}
+
+:where(:root[data-color-scheme="dark"] main :is(a, button):hover img) {
+  filter: none;
+}
+
+/* Contained app screenshots sit on white in daylight; at night a raised
+   panel keeps the frame without a white block in the page. */
+:root[data-color-scheme="dark"] .projects-build--contain .projects-build__media {
+  background: var(--paper-light);
+}
+
+/* The award modal is already a dark stage; lift it off the dark page. */
+:root[data-color-scheme="dark"] .award-modal {
+  box-shadow: 0 0 0 1px rgba(var(--ink-rgb), 0.12), 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+/* ─── Switching ─────────────────────────────────────────────────────────────
+   One crossfade for the whole page (View Transitions where supported), with
+   per-element colour transitions paused so nothing lags behind it. */
+.color-scheme-switching,
+.color-scheme-switching *,
+.color-scheme-switching *::before,
+.color-scheme-switching *::after {
+  transition: none !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}

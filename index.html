@@ -8,6 +8,19 @@
       content="Prawal Sharma — Engineering Leader, AI-enabled engineering, cloud architecture, and global delivery across US, UK, and South Africa."
     />
     <meta name="theme-color" content="#f4f1ea" />
+    <script>
+      // Apply the colour scheme before first paint, so a visitor who chose dark
+      // never sees a flash of cream. Light is the default whatever the system
+      // setting; only the header toggle (ThemeToggle) stores "dark".
+      (function () {
+        var dark = false;
+        try {
+          dark = localStorage.getItem("color-scheme") === "dark";
+        } catch (e) {}
+        document.documentElement.setAttribute("data-color-scheme", dark ? "dark" : "light");
+        document.querySelector('meta[name="theme-color"]').setAttribute("content", dark ? "#15130f" : "#f4f1ea");
+      })();
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Prawal Sharma | Engineering Leader" />
     <meta property="og:description" content="Engineering leader with 10 years delivering payment and advertising data platforms for US, UK and South Africa clients: 160K+ daily transactions at 99.9% uptime and 20–30% AI-assisted productivity gains." />
