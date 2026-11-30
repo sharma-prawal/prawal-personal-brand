@@ -59,16 +59,6 @@ const fontPreloads = [/^newsreader-latin-opsz-normal-[\w-]+\.woff2$/, /^ibm-plex
   return `<link rel="preload" as="font" type="font/woff2" href="/assets/${file}" crossorigin />`;
 });
 
-// The homepage portrait is its largest first-screen element. Preload the same
-// WebP copy the <img> will choose (sizes as in HERO_PORTRAIT_SIZES,
-// src/pages/ExecutivePage.jsx); other pages do not show it.
-const heroPreload = [
-  '<link rel="preload" as="image" type="image/webp" fetchpriority="high"',
-  '  href="/thumbs/media/profile/portrait-1400.jpg.webp"',
-  '  imagesrcset="/thumbs/media/profile/portrait-1400.jpg.webp 480w, /thumbs/media/profile/portrait-1400.jpg.1200.webp 1200w"',
-  '  imagesizes="(max-width: 760px) 100vw, 36vw" />'
-].join("\n    ");
-
 const pageUrl = (path) => (path === "/" ? `${siteUrl}/` : `${siteUrl}${path}`);
 
 for (const { path, title, description } of routes) {
@@ -98,8 +88,9 @@ for (const { path, title, description } of routes) {
   ]) {
     html = replaceOnce(html, new RegExp(`(<meta ${attr}="${name}" content=")[^"]*"`), (_, start) => `${start}${escapeHtml(value)}"`, name);
   }
-  const preloads = [...fontPreloads, ...(path === "/" ? [heroPreload] : [])];
-  html = replaceOnce(html, "</head>", () => `  ${preloads.join("\n    ")}\n  </head>`, "</head>");
+  // No preload for the homepage portrait here: React adds one itself for an
+  // <img fetchPriority="high"> with a srcset, with the same imagesrcset/sizes.
+  html = replaceOnce(html, "</head>", () => `  ${fontPreloads.join("\n    ")}\n  </head>`, "</head>");
   html = replaceOnce(html, '<div id="root"></div>', () => `<div id="root">${appHtml}</div>`, "empty #root");
 
   const file = path === "/" ? join(distDir, "index.html") : join(distDir, path.slice(1), "index.html");

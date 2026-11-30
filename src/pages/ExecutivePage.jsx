@@ -17,6 +17,7 @@ import { responsiveSrcSet, thumbSrc } from "../data/imageMetadata.js";
 const featuredWork = homepageFeaturedCases;
 
 // Full width on phones; about a third of the page beside the headline above 760px.
+// React's own preload for this priority image uses the same sizes.
 const HERO_PORTRAIT_SIZES = "(max-width: 760px) 100vw, 36vw";
 
 const fieldPhotos = [
@@ -75,7 +76,6 @@ function Hero() {
         </div>
       </div>
       <figure className="home-hero__portrait">
-        {/* Keep sizes in step with the hero preload in scripts/prerender.mjs. */}
         <ProofImage src={profilePortrait.src} alt={profilePortrait.alt} caption={profilePortrait.caption} priority sizes={HERO_PORTRAIT_SIZES} />
       </figure>
     </section>
