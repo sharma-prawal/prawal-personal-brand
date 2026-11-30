@@ -7,8 +7,9 @@
 // dist/thumbs; the dev server makes them on request. Originals are untouched
 // and still open in the lightbox.
 //
-// Each image also gets a 1200px "display" copy at /thumbs/media/a/b.jpg.1200.webp
-// (see displaySrc), for photos shown large, such as the homepage cards.
+// Each image also gets 800px and 1200px "display" copies (/thumbs/media/a/b.jpg.800.webp,
+// .1200.webp; see responsiveSrcSet) for photos shown large, and a 240px copy
+// (.240.webp; see thumbSrcSet) for the smallest thumbnail frames.
 import { mkdir, readdir, readFile } from 'node:fs/promises'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import sharp from 'sharp'
@@ -17,6 +18,8 @@ import sharp from 'sharp'
 // path picks ".1200.webp" before ".webp".
 const SIZES = [
   { suffix: '.1200.webp', width: 1200, quality: 76 }, // ~600px frames on 2x screens
+  { suffix: '.800.webp', width: 800, quality: 76 }, // ~400px frames on 2x screens
+  { suffix: '.240.webp', width: 240, quality: 72 }, // ~120px thumbnail frames on 2x screens
   { suffix: '.webp', width: 480, quality: 72 } // covers 240px frames on 2x screens
 ]
 const RASTER = new Set(['.jpg', '.jpeg', '.png', '.webp'])

@@ -49,8 +49,21 @@ export function displaySrc(src) {
   return /^\/media\/.+\.(png|jpe?g|webp)$/i.test(src) ? `/thumbs${src}.1200.webp` : src;
 }
 
-/** srcset with the 480px thumbnail and the 1200px display copy, or undefined. */
+const RESIZED = /^\/media\/.+\.(png|jpe?g|webp)$/i;
+
+/** 240px WebP copy, for blurred backdrops and the smallest thumbnail frames. */
+export function smallThumbSrc(src) {
+  return RESIZED.test(src) ? `/thumbs${src}.240.webp` : src;
+}
+
+/** srcset with the 480px, 800px and 1200px WebP copies, or undefined. */
 export function responsiveSrcSet(src) {
-  if (!/^\/media\/.+\.(png|jpe?g|webp)$/i.test(src)) return undefined;
-  return `${encodeURI(thumbSrc(src))} 480w, ${encodeURI(displaySrc(src))} 1200w`;
+  if (!RESIZED.test(src)) return undefined;
+  return `${encodeURI(thumbSrc(src))} 480w, ${encodeURI(`/thumbs${src}.800.webp`)} 800w, ${encodeURI(displaySrc(src))} 1200w`;
+}
+
+/** srcset for thumbnail frames: the 240px and 480px copies, or undefined. */
+export function thumbSrcSet(src) {
+  if (!RESIZED.test(src)) return undefined;
+  return `${encodeURI(smallThumbSrc(src))} 240w, ${encodeURI(thumbSrc(src))} 480w`;
 }

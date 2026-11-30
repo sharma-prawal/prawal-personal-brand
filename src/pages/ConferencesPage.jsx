@@ -14,6 +14,9 @@ const whyIGo = [
   { title: "Business context", text: "Connecting technology choices to growth, operating models and stakeholder confidence." }
 ];
 
+// The featured photo's slot: full width below 960px, about 690px beside the copy.
+const FEATURE_SIZES = "(max-width: 960px) 100vw, 690px";
+
 function ConferenceFeature({ moment }) {
   const meta = ["Featured event", moment.eventType, moment.year].filter(Boolean).join(" · ");
   return (
@@ -21,12 +24,14 @@ function ConferenceFeature({ moment }) {
       <div className="conf-feature__media">
         <ImageCarousel
           images={moment.images}
+          sizes={FEATURE_SIZES}
           onSlideClick={(e) => { const btn = e.currentTarget.querySelector(".proof-image-button"); if (btn) btn.click(); }}
           renderImage={(image) => (
             <ProofImage
               src={imageSrc(image)}
               alt={imageAlt(image, `${moment.title} featured conference moment`)}
               caption={imageCaption(image, moment.theme)}
+              sizes={FEATURE_SIZES}
               priority
               eager
             />

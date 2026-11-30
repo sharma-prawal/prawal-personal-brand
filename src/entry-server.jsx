@@ -7,7 +7,7 @@ import { StaticRouter } from "react-router-dom";
 import App, { preloadAllRoutes } from "./App.jsx";
 
 import { profile } from "./data/profile.js";
-import { DEFAULT_DESCRIPTION, SITE_URL } from "./data/routes.js";
+import { DEFAULT_DESCRIPTION, SITE_TITLE_SUFFIX, SITE_URL } from "./data/routes.js";
 
 export { prerenderRoutes, SITE_URL } from "./data/routes.js";
 
@@ -36,6 +36,34 @@ export function homeStructuredData() {
     author: { "@id": `${SITE_URL}/#person` }
   };
   return { "@context": "https://schema.org", "@graph": [person, website] };
+}
+
+/**
+ * JSON-LD for every other page: a breadcrumb trail back to the homepage and,
+ * for a case study, the project itself, credited to the site's owner.
+ */
+export function pageStructuredData({ path, title, description, caseStudy }) {
+  const url = `${SITE_URL}${path}`;
+  const name = caseStudy?.name || title.replace(SITE_TITLE_SUFFIX, "");
+  const trail = [{ name: "Home", url: `${SITE_URL}/` }];
+  if (caseStudy) trail.push({ name: "Projects", url: `${SITE_URL}/ai-projects` });
+  trail.push({ name, url });
+  const breadcrumbs = {
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, item: item.url }))
+  };
+  if (!caseStudy) return { "@context": "https://schema.org", "@graph": [breadcrumbs] };
+  const work = {
+    "@type": "CreativeWork",
+    "@id": `${url}#project`,
+    name,
+    description,
+    url,
+    image: caseStudy.image ? `${SITE_URL}${encodeURI(caseStudy.image)}` : undefined,
+    inLanguage: "en",
+    author: { "@type": "Person", "@id": `${SITE_URL}/#person`, name: profile.name, url: `${SITE_URL}/` }
+  };
+  return { "@context": "https://schema.org", "@graph": [breadcrumbs, work] };
 }
 
 export async function render(url) {

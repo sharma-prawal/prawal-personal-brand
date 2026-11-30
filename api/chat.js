@@ -29,8 +29,9 @@ function error(status, message, headers) {
 // quota. They are kept in this function instance's memory: Vercel reuses a
 // warm instance for many requests, but several instances can run at once, so
 // these are a floor, not an exact global count. Groq's own per-model quota
-// remains the hard ceiling; a Vercel Firewall rate-limit rule on /api/chat is
-// the place for an exact limit.
+// remains the hard ceiling. The exact per-IP limit is the Vercel Firewall rule
+// "Rate limit AI assistant API" (30 requests per IP per 600 s, then 429): keep
+// it in step with CLIENT_LIMIT / CLIENT_WINDOW_MS below.
 const CLIENT_LIMIT = 30; // requests per visitor per window (a model failover counts as one more)
 const CLIENT_WINDOW_MS = 10 * 60 * 1000;
 const GLOBAL_LIMIT = 600; // requests per instance per window

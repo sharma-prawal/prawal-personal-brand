@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { CheckCircleMark, DiagArrow, DocMark, DownloadMark, NodeMark, StarMark, VerifyCircle, WorkMark } from "./icons.jsx";
 import { getDirectContact, profile } from "../data/profile.js";
-import { imageAlt, imageCaption, imageSrc, responsiveSrcSet, thumbSrc } from "../data/imageMetadata.js";
+import { imageAlt, imageCaption, imageSrc, responsiveSrcSet, smallThumbSrc, thumbSrc, thumbSrcSet } from "../data/imageMetadata.js";
 import { Button } from "./ui/button.jsx";
 import OverlayDialog from "./OverlayDialog.jsx";
 import { fadeUp,
@@ -104,7 +104,10 @@ export function ScrollToTop() {
 // every Next would leave the frame blank while the new slide fades in.
 const ImageIntroContext = createContext(true);
 
-export function ImageCarousel({ images, renderImage, size = "default", onSlideClick }) {
+// Pass `sizes` when the slides are ProofImages with that same `sizes`: the
+// neighbours are then fetched from the same srcset the slide will pick from,
+// not as full-size originals.
+export function ImageCarousel({ images, renderImage, size = "default", onSlideClick, sizes }) {
   const shouldReduceMotion = useReducedMotion();
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [hasNavigated, setHasNavigated] = useState(false);
@@ -125,7 +128,12 @@ export function ImageCarousel({ images, renderImage, size = "default", onSlideCl
     if (!img) {
       img = new Image();
       img.decoding = "async";
-      img.src = src;
+      const srcSet = sizes ? responsiveSrcSet(src) : undefined;
+      if (srcSet) {
+        img.sizes = sizes;
+        img.srcset = srcSet;
+      }
+      img.src = encodeURI(srcSet ? thumbSrc(src) : src);
       preloaded.current.set(src, img);
     }
     return img;
@@ -380,10 +388,11 @@ export function Magnetic({ children, strength = 10 }) {
 
 // ─── ProofImage ───────────────────────────────────────────────────────────────
 
-// `thumb` shows a small WebP copy in the frame (for thumbnail-sized slots).
-// `sizes` (the slot's CSS width, as for <img sizes>) instead offers the 480px
-// and 1200px WebP copies and lets the browser pick. Either way the lightbox
-// opens the original, and a missing copy falls back to the original.
+// `thumb` offers the 240px and 480px WebP copies (for thumbnail-sized slots;
+// `sizes` defaults to 120px). `sizes` alone (the slot's CSS width, as for
+// <img sizes>) offers the 480px, 800px and 1200px copies and lets the browser
+// pick. Either way the lightbox opens the original, and a missing copy falls
+// back to the original. The blurred backdrop always uses the 240px copy.
 export function ProofImage({ src, alt, caption, priority = false, eager = false, zoomable = true, width = 800, height = 600, thumb = false, sizes }) {
   const shouldReduceMotion = useReducedMotion();
   const introAllowed = useContext(ImageIntroContext);
@@ -392,10 +401,12 @@ export function ProofImage({ src, alt, caption, priority = false, eager = false,
   const zoomTrigger = useRef(null);
   const [zoomScale, setZoomScale] = useState(1);
   const [thumbFailed, setThumbFailed] = useState(false);
-  const srcSet = sizes && !thumbFailed ? responsiveSrcSet(src) : undefined;
-  const displaySrc = (thumb || srcSet) && !thumbFailed ? thumbSrc(src) : src;
-  const onImageError = displaySrc !== src ? () => setThumbFailed(true) : undefined;
-  const frameStyle = { "--proof-image": `url("${displaySrc.replaceAll("\"", "\\\"")}")` };
+  const srcSet = thumbFailed ? undefined : thumb ? thumbSrcSet(src) : sizes ? responsiveSrcSet(src) : undefined;
+  const imgSizes = srcSet ? (thumb ? sizes || "120px" : sizes) : undefined;
+  const displaySrc = encodeURI((thumb || srcSet) && !thumbFailed ? thumbSrc(src) : src);
+  const onImageError = srcSet ? () => setThumbFailed(true) : undefined;
+  const backdropSrc = encodeURI(thumbFailed ? src : smallThumbSrc(src));
+  const frameStyle = { "--proof-image": `url("${backdropSrc.replaceAll("\"", "\\\"")}")` };
   const zoomImageStyle =
     zoomScale === 1
       ? { width: "auto", maxWidth: "100%", maxHeight: "calc(100dvh - 194px)" }
@@ -432,7 +443,7 @@ export function ProofImage({ src, alt, caption, priority = false, eager = false,
           </button>
         </div>
         <div className="image-lightbox__viewport">
-          <img src={src} alt={alt} style={zoomImageStyle} />
+          <img src={encodeURI(src)} alt={alt} style={zoomImageStyle} />
         </div>
         <p>{caption || alt}</p>
       </div>
@@ -464,7 +475,7 @@ export function ProofImage({ src, alt, caption, priority = false, eager = false,
             <img
               src={displaySrc}
               srcSet={srcSet}
-              sizes={srcSet ? sizes : undefined}
+              sizes={imgSizes}
               onError={onImageError}
               alt={alt}
               width={width}
@@ -482,7 +493,7 @@ export function ProofImage({ src, alt, caption, priority = false, eager = false,
           <img
             src={displaySrc}
             srcSet={srcSet}
-            sizes={srcSet ? sizes : undefined}
+            sizes={imgSizes}
             onError={onImageError}
             alt={alt}
             width={width}

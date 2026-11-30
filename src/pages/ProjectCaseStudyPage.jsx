@@ -53,7 +53,7 @@ export default function ProjectCaseStudyPage() {
         heroAside={
           <figure id={galleryImages.length ? "case-preview" : "case-gallery"} className={`case-lead${isMobileApp ? " case-lead--mobile" : ""}`}>
             <div className="case-lead__media">
-              <ProofImage src={imageSrc(leadImage)} alt={imageAlt(leadImage, `${project.name} screenshot`)} caption={leadCaption} eager />
+              <ProofImage src={imageSrc(leadImage)} alt={imageAlt(leadImage, `${project.name} screenshot`)} caption={leadCaption} sizes={isMobileApp ? "220px" : "(max-width: 760px) 100vw, 600px"} eager />
             </div>
             <figcaption>{leadCaption}</figcaption>
           </figure>
@@ -122,6 +122,7 @@ export default function ProjectCaseStudyPage() {
                       src={imageSrc(image)}
                       alt={imageAlt(image, `${project.name} screenshot ${index + 2}`)}
                       caption={imageCaption(image, `${project.name} screenshot ${index + 2}`)}
+                      sizes={isMobileApp ? "(max-width: 760px) 50vw, 290px" : "(max-width: 760px) 50vw, 390px"}
                     />
                   </li>
                 ))}
