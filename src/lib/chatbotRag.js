@@ -98,21 +98,22 @@ const STOPWORDS = new Set([
 // matches "approach" and "work" no longer turns "proof of work" into a career
 // question.
 const INTENT_PATTERNS = [
-  { category: 'identity',        patterns: ['who is', 'about prawal', 'tell me about him', 'prawal sharma', 'profile', 'bio', 'introduce', 'background', 'summary', 'summarize', 'overview', 'headline'] },
-  { category: 'experience',      patterns: ['experience', 'work experience', 'career', 'job', 'role', 'roles', 'successive', 'tenure', 'years working', 'employment', 'work history', 'career history', 'current role', 'what does he do', 'what does prawal do', 'past role', 'previous role', 'organisation', 'organization', 'last org', 'last company', 'current company', 'current employer', 'employer', 'where he works', 'where does he work', 'works at', 'worked at', 'last job', 'current job', 'which company', 'company', 'companies'] },
+  { category: 'identity',        patterns: ['who is', 'about prawal', 'tell me about him', 'prawal sharma', 'profile', 'bio', 'introduce', 'background', 'summary', 'summarize', 'overview', 'headline', 'why hire', 'why should', 'hire him', 'pitch', 'elevator pitch', 'different', 'unique', 'stand out', 'stands out', 'strengths', 'strength', 'what he brings', 'fit'] },
+  { category: 'experience',      patterns: ['experience', 'work experience', 'career', 'job', 'role', 'roles', 'successive', 'tenure', 'years working', 'employment', 'work history', 'career history', 'current role', 'what does he do', 'what does prawal do', 'past role', 'previous role', 'organisation', 'organization', 'last org', 'last company', 'current company', 'current employer', 'employer', 'where he works', 'where does he work', 'works at', 'worked at', 'last job', 'current job', 'which company', 'company', 'companies', 'promoted', 'promotion', 'team size', 'how big', 'how many people', 'direct reports', 'client', 'clients', 'customers', 'girnarsoft', 'cardekho', 'niit', 'aptech', 'intern', 'internship', 'years of experience', 'how many years', 'technology lead', 'tech lead', 'technology manager', 'software engineer', 'trainee', 'first job'] },
   { category: 'project',         patterns: ['project', 'projects', 'built', 'build', 'builds', 'portfolio', 'case study', 'case studies', 'connectors', 'banking', 'ach', 'payment', 'payments', 'data platform', 'data serve', 'data refinery', 'poc', 'pocs', 'app', 'apps', 'fintech', 'transaction', 'truckboard', 'taxonomy', 'stormsmart', 'lovebook', 'rpg', 'notes app', 'school website', 'datastream', 'branding site', 'ai project', 'ai projects', 'what did he build', 'delivered', 'ai world', 'done in ai', 'ai work', 'ai contributions', 'ai adoption', 'ai engineering', 'ai experience', 'xgboost', 'llm integration', 'ai career',
     // proof-of-work and hands-on AI questions
-    'proof of work', 'proof', 'evidence', 'hands on', 'hands-on', 'github', 'repo', 'repos', 'repository', 'source code', 'code', 'side project', 'side projects', 'personal project', 'personal projects', 'agent', 'agents', 'agentic', 'mcp', 'mcp server', 'langgraph', 'rag', 'llm', 'llms', 'ollama', 'pgvector', 'vector', 'embeddings', 'machine learning', 'ml', 'model', 'models', 'automation', 'game', 'games', 'website', 'demo', 'demos', 'shipped', 'prototype'] },
-  { category: 'skill',           patterns: ['skill', 'skills', 'tech stack', 'stack', 'technology', 'technologies', 'programming', 'node', 'react', 'graphql', 'aws', 'azure', 'gcp', 'docker', 'mongodb', 'sql', 'backend', 'frontend', 'cloud', 'frameworks', 'expertise', 'proficiency', 'javascript', 'typescript', 'microservices', 'serverless', 'nestjs', 'python'] },
-  { category: 'certification',   patterns: ['certification', 'certifications', 'certified', 'certificate', 'certificates', 'cert', 'certs', 'credential', 'credentials', 'badge', 'badges', 'exam', 'aws certified', 'azure certified', 'gcp certified', 'safe', 'agilist', 'hackerrank', 'scrum', 'qualified', 'how many cert', 'proctored'] },
+    'proof of work', 'proof', 'evidence', 'client', 'clients', 'client work', 'hands on', 'hands-on', 'github', 'repo', 'repos', 'repository', 'source code', 'code', 'side project', 'side projects', 'personal project', 'personal projects', 'agent', 'agents', 'agentic', 'mcp', 'mcp server', 'langgraph', 'rag', 'llm', 'llms', 'ollama', 'pgvector', 'vector', 'embeddings', 'machine learning', 'ml', 'model', 'models', 'automation', 'game', 'games', 'website', 'demo', 'demos', 'shipped', 'prototype'] },
+  { category: 'skill',           patterns: ['skill', 'skills', 'tech stack', 'stack', 'technology', 'technologies', 'programming', 'node', 'react', 'graphql', 'aws', 'azure', 'gcp', 'docker', 'mongodb', 'sql', 'backend', 'frontend', 'cloud', 'frameworks', 'expertise', 'proficiency', 'javascript', 'typescript', 'microservices', 'serverless', 'nestjs', 'python', 'good at', 'proficient', 'familiar', 'database', 'databases', 'programming language', 'programming languages', 'java', 'php', 'laravel', 'redux', 'postgres', 'postgresql', 'mysql', 'snowflake', 'kubernetes', 'k8s', 'terraform', 'devops', 'testing', 'jest', 'git'] },
+  { category: 'certification',   patterns: ['certification', 'certifications', 'certified', 'certificate', 'certificates', 'cert', 'certs', 'credential', 'credentials', 'badge', 'badges', 'exam', 'aws certified', 'azure certified', 'gcp certified', 'safe', 'agilist', 'hackerrank', 'scrum', 'qualified', 'how many cert', 'proctored', 'course', 'courses', 'linkedin learning', 'udemy', 'pluralsight', 'training', 'credly', 'claude certified', 'mongodb university'] },
   { category: 'award',           patterns: ['award', 'awards', 'recognition', 'esop', 'employee of the year', 'outstanding contribution', 'star performer', 'longevity', 'exceptional performer', 'client happiness', 'trophy', 'honor', 'awarded', 'achievements'] },
-  { category: 'recommendation',  patterns: ['recommendation', 'recommendations', 'testimonial', 'testimonials', 'endorsement', 'endorsements', 'reference', 'references', 'what people say', 'what colleagues say', 'colleagues', 'coworkers', 'co-workers', 'peers', 'people say', 'others say', 'say about him', 'think of him', 'linkedin review', 'feedback', 'what others think', 'peer feedback'] },
+  { category: 'recommendation',  patterns: ['recommendation', 'recommendations', 'testimonial', 'testimonials', 'endorsement', 'endorsements', 'reference', 'references', 'what people say', 'what colleagues say', 'colleagues', 'coworkers', 'co-workers', 'peers', 'people say', 'others say', 'say about him', 'think of him', 'linkedin review', 'feedback', 'what others think', 'peer feedback', 'say', 'said', 'says', 'recommended', 'recommend', 'vouch', 'quote', 'quotes'] },
   { category: 'education',       patterns: ['education', 'degree', 'btech', 'b.tech', 'university', 'college', 'mdu', 'maharshi', 'studied', 'where did he study', 'what did he study', 'academic', 'graduation', 'graduate', 'gpa', 'marks', 'grade', 'qualification', 'qualifications'] },
   { category: 'conference',      patterns: ['conference', 'conferences', 'event', 'events', 'summit', 'symposium', 'expo', 'ai impact summit', 'aws symposium', 'mongodb.local', 'deloitte', 'iamai', 'convergence', 'unicommerce', 'attended', 'forum', 'meetup'] },
-  { category: 'contact',         patterns: ['contact', 'email', 'phone', 'reach', 'reach out', 'message', 'linkedin', 'talk to', 'hire', 'connect', 'get in touch', 'how to reach', 'available for', 'open to', 'engage with'] },
-  { category: 'highlight',       patterns: ['usa', 'us visit', 'onsite', 'b1 b2', 'b1/b2', 'visa', 'travel', 'client visit', 'book', 'publication', 'author', 'subtle art', 'international', 'countries', 'phuket', 'nepal', 'vietnam', 'dubai'] },
-  { category: 'leadership',      patterns: ['leadership', 'how he leads', 'philosophy', 'management style', 'principles', 'framework', 'operating model', 'team', 'teams', 'mentoring', 'approach', 'leadership os'] },
+  { category: 'contact',         patterns: ['contact', 'email', 'phone', 'reach', 'reach out', 'message', 'linkedin', 'talk to', 'hire', 'connect', 'get in touch', 'how to reach', 'available for', 'open to', 'engage with', 'based', 'location', 'located', 'where is he', 'relocate', 'relocation', 'remote', 'new roles', 'new role', 'opportunities', 'opportunity', 'availability', 'notice period', 'github profile', 'hackerrank profile'] },
+  { category: 'highlight',       patterns: ['usa', 'us visit', 'onsite', 'b1 b2', 'b1/b2', 'visa', 'travel', 'client visit', 'book', 'publication', 'author', 'subtle art', 'international', 'countries', 'phuket', 'nepal', 'vietnam', 'dubai', 'writing', 'writes', 'article', 'articles', 'post', 'posts', 'blog', 'linkedin posts', 'wrote', 'written', 'published'] },
+  { category: 'leadership',      patterns: ['leadership', 'how he leads', 'philosophy', 'management style', 'principles', 'framework', 'operating model', 'team', 'teams', 'mentoring', 'approach', 'leadership os', 'pressure', 'crisis', 'calm', 'mentor', 'mentors', 'mentorship', 'coach', 'coaching', 'conflict', 'stakeholder', 'stakeholders', 'culture', 'how does he lead', 'how does he manage', 'management', 'manage', 'delegate', 'hiring'] },
   { category: 'resume',          patterns: ['resume', 'cv', 'pdf', 'download', 'ats'] },
+  { category: 'personal',        patterns: ['languages', 'language', 'speak', 'speaks', 'hindi', 'punjabi', 'english', 'hobbies', 'hobby', 'interests', 'interested in', 'personal', 'free time', 'outside work', 'followers'] },
 ];
 
 // ── Text helpers ─────────────────────────────────────────────────────────────
@@ -154,19 +155,41 @@ function expandTokens(query, tokens) {
 }
 
 // ── Classify intent ──────────────────────────────────────────────────────────
-export function classifyIntent(query) {
+// The categories the question explicitly points at; empty when none match.
+function detectIntents(query) {
   const q = normalize(query);
   const intents = new Set();
   INTENT_PATTERNS.forEach(({ category, patterns }) => {
     if (patterns.some(p => matchesPhrase(q, p))) intents.add(category);
   });
-  // Naming a project or a person ("tell me about OpsPilot", "what did Amit
-  // Bora say") is a question about that chunk's category.
+  // Naming a project, person, role, award or event ("tell me about OpsPilot",
+  // "what did Amit Bora say") is a question about that chunk's category.
+  // Certification providers are left out: naming AWS or Microsoft is as
+  // likely a skills question; "certified" or "courses" marks a cert question.
   knowledgeBase.forEach(chunk => {
-    if (chunk.aliases?.some(a => matchesPhrase(q, a))) intents.add(chunk.category);
+    if (chunk.category !== 'certification' && chunk.aliases?.some(a => matchesPhrase(q, a))) intents.add(chunk.category);
   });
-  if (intents.size === 0) intents.add('identity');
   return [...intents];
+}
+
+// Chunks the question names by alias, longest alias first, each only when
+// the question's own words point at that chunk's topic ("Is he AWS
+// certified?" names the AWS certifications; "Has he used AWS?" does not).
+// Used by the sandbox answers to reply about the one thing asked.
+export function namedChunks(query) {
+  const q = normalize(query);
+  const topics = new Set(INTENT_PATTERNS.filter(({ patterns }) => patterns.some(p => matchesPhrase(q, p))).map(({ category }) => category));
+  return knowledgeBase
+    .map(chunk => ({ chunk, alias: (chunk.aliases || []).filter(a => matchesPhrase(q, a)).sort((a, b) => b.length - a.length)[0] }))
+    .filter(({ chunk, alias }) => alias && !chunk.listing && (topics.has(chunk.category) || chunk.category === 'project' || chunk.category === 'recommendation'))
+    .sort((a, b) => b.alias.length - a.alias.length)
+    .map(({ chunk }) => chunk);
+}
+
+// Same, but falls back to 'identity' (used by the sandbox answers).
+export function classifyIntent(query) {
+  const intents = detectIntents(query);
+  return intents.length ? intents : ['identity'];
 }
 
 // ── Score a single chunk ─────────────────────────────────────────────────────
@@ -212,7 +235,7 @@ function scoreChunk(chunk, normalizedQuery, queryTokens, expandedTokens, intents
 
   // 8. Shared words alone shouldn't let an off-topic chunk outrank on-topic
   // ones ("where did he study" vs every "case study").
-  if (!intentMatch && !named) score *= 0.6;
+  if (intents.length && !intentMatch && !named) score *= 0.6;
 
   return score;
 }
@@ -233,16 +256,27 @@ export function retrievalQuery(userTexts) {
 }
 
 // ── Main retrieval ───────────────────────────────────────────────────────────
+// Below this, a word-only match is too thin to answer from.
+const WEAK_MATCH = 12;
+
 export function retrieveChunks(query, topK = 8) {
   const normalizedQuery = normalize(query);
   const queryTokens = contentTokens(query);
   const expandedTokens = expandTokens(query, queryTokens);
-  const intents = classifyIntent(query);
-
-  const scored = knowledgeBase.map(chunk => ({
+  // With no recognised topic, rank on the words alone first: defaulting to
+  // 'identity' buried a chunk that did match ("what did he do at GirnarSoft?"
+  // got the bio). Only when the words find nothing solid does the bio answer.
+  let intents = detectIntents(query);
+  const rank = () => knowledgeBase.map(chunk => ({
     chunk,
     score: scoreChunk(chunk, normalizedQuery, queryTokens, expandedTokens, intents)
   })).sort((a, b) => b.score - a.score);
+
+  let scored = rank();
+  if (!intents.length && (scored[0]?.score ?? 0) < WEAK_MATCH) {
+    intents = ['identity'];
+    scored = rank();
+  }
 
   // Keep at most two chunks per off-intent category so one noisy category
   // (twenty recommendation quotes, forty course certificates) can't fill the

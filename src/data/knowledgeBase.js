@@ -7,6 +7,7 @@
 // Priority: 1 = highest importance, 5 = lowest
 // aliases: names a visitor might use for the chunk's subject ("opspilot",
 // "jarvis"). A question that names one gets that chunk first.
+// listing: true on overview chunks, which the sandbox never answers as one named thing.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { profile } from './profile.js';
@@ -90,13 +91,15 @@ const experienceChunks = [currentEmployerChunk, ...profile.experience.flatMap((c
     id: uid('experience'),
     title: `${role.title} at ${company.company}`,
     category: 'experience',
-    rawText: `${role.title} at ${company.company}, ${company.location}. Period: ${role.period}. ${role.details.join(' ')}`,
+    rawText: `${role.title} at ${company.company}, ${company.location}. Period: ${role.period}${company.roles.length === 1 && company.duration ? ` (${company.duration})` : ''}. ${role.details.join(' ')}`,
     summary: `${role.title} at ${company.company} (${role.period}). ${role.details[0]}`,
     keywords: [
       role.title.toLowerCase(),
       company.company.toLowerCase(),
       ...role.details.join(' ').toLowerCase().split(/\W+/).filter(w => w.length > 4).slice(0, 18)
     ],
+    // A role title names the role; an earlier employer's name names its only role.
+    aliases: [role.title.toLowerCase(), ...(company.company === 'Successive Digital' ? [] : [company.company.toLowerCase(), company.company.split(' ')[0].toLowerCase()])],
     sourceSection: 'Journey',
     sourceUrl: '/journey',
     priority: company.company === 'Successive Digital' ? 1 : 3
@@ -195,6 +198,7 @@ const aiPortfolioChunk = {
   summary: `AI builds: ${portfolioGroups[0].map(p => `${p.name} (${p.type}, ${projectCasePath(p.slug)}${p.repo ? `, repo ${p.repo}` : ''})`).join('; ')}. Also product builds (${portfolioGroups[1].map(p => p.name).join(', ')}) and personal builds (${portfolioGroups[2].map(p => p.name).join(', ')}).`,
   keywords: ['proof of work', 'proof', 'evidence', 'hands on', 'hands-on', 'ai projects', 'ai project', 'ai build', 'ai builds', 'portfolio', 'projects', 'built', 'github', 'repo', 'repos', 'source code', 'agent', 'agents', 'agentic', 'mcp', 'langgraph', 'rag', 'llm', 'xgboost', 'side projects', 'personal projects', 'what has he built', 'ai work', 'done in ai', 'ai experience'],
   aliases: ['proof of work', 'ai projects', 'ai portfolio'],
+  listing: true, // an overview, not one named thing (see namedChunks)
   sourceSection: 'Portfolio',
   sourceUrl: '/ai-projects',
   priority: 1
@@ -223,6 +227,17 @@ const skillChunks = profile.skillGroups.map((group) => ({
 // SECTION 5 — CERTIFICATIONS
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Other names visitors use for a certification provider.
+const providerAliases = {
+  Anthropic: ['claude', 'claude certified', 'claude certified architect'],
+  Microsoft: ['azure', 'microsoft certified'],
+  'Google Cloud': ['gcp', 'google', 'cloud digital leader'],
+  AWS: ['amazon', 'aws certified'],
+  'LinkedIn Learning': ['linkedin learning', 'linkedin courses'],
+  'Scrum Alliance': ['scrum', 'cal e', 'agile leadership'],
+  'MongoDB University': ['mongodb university', 'mongodb courses']
+};
+
 const certChunks = (() => {
   const chunks = [];
 
@@ -231,7 +246,7 @@ const certChunks = (() => {
     id: uid('certification'),
     title: 'Official Proctored Cloud Certifications',
     category: 'certification',
-    rawText: featuredCertificationAssets.map(c => `${c.title} from ${c.provider}`).join('. '),
+    rawText: `${featuredCertificationAssets.length} official proctored certifications: ${featuredCertificationAssets.map(c => `${c.title} from ${c.provider}`).join('. ')}. Verify them on Credly: ${profile.contact.credly}`,
     summary: `Official proctored certifications: ${featuredCertificationAssets.map(c => c.title).join(', ')}.`,
     keywords: ['certification', 'certified', 'cert', 'aws', 'azure', 'gcp', 'google cloud', 'microsoft', 'scrum alliance', 'ictrd', 'proctored', 'official', 'cloud certification', 'ai practitioner', 'developer associate', 'solutions architect', 'azure fundamentals', 'digital leader', 'agile leadership', 'safe', 'cal-e', 'credentials', 'badges'],
     sourceSection: 'Certifications',
@@ -242,11 +257,11 @@ const certChunks = (() => {
   // Total count summary
   chunks.push({
     id: uid('certification'),
-    title: 'Certifications Overview — 93 total',
+    title: `Certifications Overview — ${certificationAssets.length} total`,
     category: 'certification',
-    rawText: `Total certifications: ${certificationAssets.length}. Proctored official certs: ${featuredCertificationAssets.length}. Providers include Anthropic, AWS, Microsoft Azure, Google Cloud, Scrum Alliance, ICTRD, HackerRank, Apollo GraphQL, LinkedIn Learning, Pluralsight, MongoDB.`,
+    rawText: `Total certifications: ${certificationAssets.length}. Proctored official certs: ${featuredCertificationAssets.length}. By provider: ${Object.entries(certificationAssets.reduce((acc, c) => ({ ...acc, [c.provider]: (acc[c.provider] || 0) + 1 }), {})).map(([p, n]) => `${p} ${n}`).join(', ')}. Verify on Credly (${profile.contact.credly}) and HackerRank (${profile.contact.hackerrank}).`,
     summary: `${certificationAssets.length} credentials across Anthropic (Claude Certified Architect), AWS, Azure, GCP, HackerRank, Apollo GraphQL, LinkedIn Learning, Scrum Alliance, MongoDB, and ICTRD.`,
-    keywords: ['how many', 'count', 'total certs', '93', '92', 'credentials', 'all certifications', 'providers', 'anthropic', 'claude certified architect', 'hackerrank', 'apollo', 'linkedin learning', 'pluralsight', 'mongodb', 'certifications list'],
+    keywords: ['how many', 'count', 'total certs', String(certificationAssets.length), 'credentials', 'all certifications', 'providers', 'anthropic', 'claude certified architect', 'hackerrank', 'apollo', 'linkedin learning', 'pluralsight', 'mongodb', 'certifications list'],
     sourceSection: 'Certifications',
     sourceUrl: '/certifications',
     priority: 2
@@ -269,6 +284,7 @@ const certChunks = (() => {
         provider.toLowerCase(), 'certification', 'cert',
         ...titles.flatMap(t => t.toLowerCase().split(/\W+/).filter(w => w.length > 3)).slice(0, 15)
       ],
+      aliases: [provider.toLowerCase(), ...(providerAliases[provider] || [])],
       sourceSection: 'Certifications',
       sourceUrl: '/certifications',
       priority: 3
@@ -282,6 +298,9 @@ const certChunks = (() => {
 // SECTION 6 — AWARDS
 // ─────────────────────────────────────────────────────────────────────────────
 
+const awardYearList = profile.awards.map(a => Number(a.date.match(/\d{4}/)?.[0])).filter(Boolean);
+const awardYears = `${Math.min(...awardYearList)}–${Math.max(...awardYearList)}`;
+
 const awardChunks = (() => {
   const chunks = [];
 
@@ -290,9 +309,9 @@ const awardChunks = (() => {
     id: uid('award'),
     title: 'Awards & Recognition — Overview',
     category: 'award',
-    rawText: `10 awards from Successive Digital, 2018–2026. ${profile.awards.map(a => `${a.title} (${a.date}): ${a.description}`).join('. ')}`,
-    summary: `10 awards from Successive Digital spanning 2018–2026. Most recent: ESOP Ownership Achievement Award and Outstanding Contribution Award (May 2026). Others: Employee of the Year 2023, Key Contributor, Longevity, Exceptional Performer, Client Happiness, Star Performer.`,
-    keywords: ['awards', 'recognition', 'achievements', '10 awards', '10 years', 'esop', 'employee of the year', 'outstanding contribution', 'key contributor', 'longevity', 'exceptional performer', 'client happiness', 'star performer', 'honor', 'trophy', 'successive digital', 'awarded'],
+    rawText: `${profile.awards.length} awards from Successive Digital, ${awardYears}. ${profile.awards.map(a => `${a.title} (${a.date}): ${a.description}`).join('. ')}`,
+    summary: `${profile.awards.length} awards from Successive Digital, ${awardYears}: ${profile.awards.map(a => `${a.title} (${a.date})`).join(', ')}.`,
+    keywords: ['awards', 'recognition', 'achievements', `${profile.awards.length} awards`, 'esop', 'employee of the year', 'outstanding contribution', 'key contributor', 'longevity', 'exceptional performer', 'client happiness', 'star performer', 'honor', 'trophy', 'successive digital', 'awarded'],
     sourceSection: 'Awards',
     sourceUrl: '/awards',
     priority: 1
@@ -310,6 +329,7 @@ const awardChunks = (() => {
         ...award.title.toLowerCase().split(/\W+/),
         'award', award.issuer.toLowerCase(), award.date.toLowerCase(), award.date.toLowerCase().replace(/\s+/g, '-')
       ],
+      aliases: [award.title.toLowerCase().replace(/\s*\(\d{4}\)$/, '')],
       sourceSection: 'Awards',
       sourceUrl: '/awards',
       priority: 2
@@ -345,8 +365,10 @@ const recommendationChunks = (() => {
       id: uid('recommendation'),
       title: `Recommendation from ${rec.name} (${rec.role})`,
       category: 'recommendation',
-      rawText: `${rec.name}, ${rec.role} (${rec.date}): "${rec.quote}"`,
-      summary: `${rec.name}, ${rec.role}: "${rec.quote}"`,
+      // The role is the recommender's own job title, not how they worked with
+      // Prawal; the site doesn't say who managed whom.
+      rawText: `${rec.name} (their own job title: ${rec.role}; the site does not say how they worked with Prawal), ${rec.date}: "${rec.quote}"`,
+      summary: `${rec.name} (job title: ${rec.role}): "${rec.quote}"`,
       keywords: [
         rec.name.toLowerCase(), rec.role.toLowerCase(),
         ...rec.quote.toLowerCase().split(/\W+/).filter(w => w.length > 4).slice(0, 12)
@@ -392,7 +414,7 @@ const conferenceChunks = (() => {
     title: 'Conferences Attended — Overview',
     category: 'conference',
     rawText: conferenceAssets.map(c => `${c.title} (${c.year}, ${c.location}, type: ${c.eventType}): ${c.theme} Takeaway: ${c.takeaway}`).join(' | '),
-    summary: `Conferences attended: AI Impact Summit 2026 (AI & Leadership), AWS Symposium 2023 (Cloud), Convergence India Expo 2026 (Technology), Deloitte Fast 50 2023 (Invite-Only Leadership Forum), IAMAI 2023 (Digital Industry), MongoDB.local 2024 & 2025 (Developer), Unicommerce 2023 (Commerce Tech).`,
+    summary: `Conferences attended: ${conferenceAssets.map(c => `${c.title}${c.title.includes(c.year) ? '' : ` ${c.year}`} (${c.eventType})`).join(', ')}.`,
     keywords: ['conference', 'event', 'summit', 'symposium', 'expo', 'forum', 'ai impact summit', 'aws symposium', 'convergence india', 'deloitte fast 50', 'iamai', 'mongodb', 'mongodb.local', 'unicommerce', 'attended', '2023', '2024', '2025', '2026'],
     sourceSection: 'Conferences',
     sourceUrl: '/conferences',
@@ -411,6 +433,7 @@ const conferenceChunks = (() => {
         conf.title.toLowerCase(), conf.year, conf.eventType.toLowerCase(),
         ...conf.theme.toLowerCase().split(/\W+/).filter(w => w.length > 4).slice(0, 10)
       ],
+      aliases: [conf.title.toLowerCase().replace(/\s*\d{4}$/, '')],
       sourceSection: 'Conferences',
       sourceUrl: '/conferences',
       priority: 3
@@ -424,6 +447,8 @@ const conferenceChunks = (() => {
 // SECTION 10 — HIGHLIGHTS (USA Visit, Book, International)
 // ─────────────────────────────────────────────────────────────────────────────
 
+const usaVisit = professionalHighlights.find(h => /usa|united states/i.test(h.title));
+
 const highlightChunks = (() => {
   const chunks = [];
 
@@ -432,7 +457,7 @@ const highlightChunks = (() => {
     id: uid('highlight'),
     title: 'USA Client Visit & International Exposure',
     category: 'highlight',
-    rawText: `${internationalExposure.title}. ${internationalExposure.summary} ${internationalExposure.note} Professional countries: ${internationalExposure.professionalCountries.join(', ')}. Personal travel: ${internationalExposure.personalCountries.join(', ')}.`,
+    rawText: `${internationalExposure.title}. ${internationalExposure.summary} ${internationalExposure.note}${usaVisit ? ` ${usaVisit.title}: ${usaVisit.context} ${usaVisit.story}` : ''} Photos on /highlights. Professional countries: ${internationalExposure.professionalCountries.join(', ')}. Personal travel: ${internationalExposure.personalCountries.join(', ')}.`,
     summary: `US onsite client delivery on B1/B2 business visa. Stakeholder delivery across US, UK, and South Africa. Personal travel: Phuket, Nepal, Vietnam, Dubai.`,
     keywords: ['usa', 'united states', 'us client', 'us visit', 'onsite', 'b1 b2', 'b1/b2', 'visa', 'travel', 'uk', 'south africa', 'global', 'international', 'client visit', 'delaware', 'washington', 'stakeholder', 'phuket', 'nepal', 'vietnam', 'dubai', 'photos', 'visit proof'],
     sourceSection: 'Highlights',
@@ -455,6 +480,19 @@ const highlightChunks = (() => {
       priority: 2
     });
   }
+
+  // LinkedIn articles listed on the homepage
+  chunks.push({
+    id: uid('highlight'),
+    title: 'Writing — LinkedIn Articles',
+    category: 'highlight',
+    rawText: `Prawal writes on LinkedIn. Articles on the site: ${profile.writing.map(w => `"${w.title}" (${w.date}): ${w.note} Link: ${w.url}`).join(' ')} All posts: ${profile.linkedinActivity}`,
+    summary: `LinkedIn articles: ${profile.writing.map(w => `"${w.title}" (${w.date})`).join(', ')}.`,
+    keywords: ['writing', 'writes', 'articles', 'article', 'posts', 'post', 'blog', 'linkedin posts', 'thought leadership', 'published', ...profile.writing.flatMap(w => w.title.toLowerCase().split(/\W+/).filter(x => x.length > 4))],
+    sourceSection: 'Executive',
+    sourceUrl: '/',
+    priority: 2
+  });
 
   return chunks;
 })();
@@ -508,9 +546,9 @@ const contactChunks = [
     id: uid('contact'),
     title: 'Contact & Availability',
     category: 'contact',
-    rawText: `LinkedIn: ${profile.contact.linkedin}. Location: ${profile.location}. B1/B2 visa holder with US onsite delivery experience. Open to senior engineering leadership roles, architecture reviews, and AI adoption strategy work. Direct contact available via in-site message form or LinkedIn.`,
+    rawText: `LinkedIn: ${profile.contact.linkedin}. GitHub: ${profile.contact.github}. Credly: ${profile.contact.credly}. HackerRank: ${profile.contact.hackerrank}. Location: ${profile.location}. B1/B2 visa holder with US onsite delivery experience. Open to senior engineering leadership roles, architecture reviews, and AI adoption strategy work. Direct contact available via in-site message form or LinkedIn.`,
     summary: `Connect via LinkedIn at ${profile.contact.linkedin}. Based in Delhi, India. B1/B2 visa, US onsite experience. Open to leadership roles, architecture reviews, and AI adoption work.`,
-    keywords: ['contact', 'email', 'linkedin', 'phone', 'reach', 'message', 'talk', 'connect', 'hire', 'engage', 'get in touch', 'location', 'delhi', 'india', 'visa', 'b1 b2', 'onsite', 'available', 'open to', 'fractional cto', 'consulting'],
+    keywords: ['contact', 'email', 'linkedin', 'github', 'credly', 'hackerrank', 'profiles', 'based', 'relocate', 'remote', 'phone', 'reach', 'message', 'talk', 'connect', 'hire', 'engage', 'get in touch', 'location', 'delhi', 'india', 'visa', 'b1 b2', 'onsite', 'available', 'open to', 'fractional cto', 'consulting'],
     sourceSection: 'Executive',
     sourceUrl: '/',
     priority: 1
