@@ -5,6 +5,7 @@ import { Analytics } from "@vercel/analytics/react";
 import App, { preloadRoute } from "./App.jsx";
 import "./styles.css";
 import "./redesign.css";
+import "./theme-dark.css";
 
 window.history.scrollRestoration = "manual";
 

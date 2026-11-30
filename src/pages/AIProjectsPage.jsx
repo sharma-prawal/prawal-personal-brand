@@ -117,11 +117,11 @@ function ModuleSketch({ project, wide }) {
 
   return (
     <svg className={`projects-earlier__sketch projects-earlier__sketch--${wide ? "wide" : "compact"}`} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${project.name} modules: ${modules.join(", ")}`}>
-      <g fill="#4a5a53" fontSize="9.5" fontWeight="700" letterSpacing="0.6">
+      <g fill="var(--diagram-label)" fontSize="9.5" fontWeight="700" letterSpacing="0.6">
         <text x={pad} y="20">SYSTEM</text>
         <text x={W - pad} y="20" textAnchor="end">{modules.length} MODULES</text>
       </g>
-      <g fill="none" stroke="#1a6c5a" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
+      <g fill="none" stroke="var(--diagram-line)" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
         {modules.map((m, i) => {
           const y = top + i * slot + slot / 2;
           return (
@@ -132,18 +132,18 @@ function ModuleSketch({ project, wide }) {
           );
         })}
       </g>
-      <circle cx={x0} cy={hub.cy} r="2.5" fill="#1a6c5a" />
-      <g fill="#fbfaf6" stroke="#b4c8be">
+      <circle cx={x0} cy={hub.cy} r="2.5" fill="var(--diagram-line)" />
+      <g fill="var(--diagram-node)" stroke="var(--diagram-node-stroke)">
         <rect x={hub.x} y={hub.y} width={hub.w} height={hub.h} rx="5" />
         {modules.map((m, i) => (
           <rect key={m} x={boxX} y={top + i * slot + (slot - boxH) / 2} width={boxW} height={boxH} rx="4" />
         ))}
       </g>
-      <Icon x={hub.x + hub.w / 2 - 10} y={hub.y + 14} width={20} height={20} strokeWidth={1.6} color="#1a6c5a" />
-      <text x={hub.x + hub.w / 2} y={hub.y + 58} textAnchor="middle" fill="#17150f" fontSize="11.5" fontWeight="600">
+      <Icon x={hub.x + hub.w / 2 - 10} y={hub.y + 14} width={20} height={20} strokeWidth={1.6} color="var(--diagram-line)" />
+      <text x={hub.x + hub.w / 2} y={hub.y + 58} textAnchor="middle" fill="var(--diagram-text)" fontSize="11.5" fontWeight="600">
         {coreLabels[project.name] || project.name}
       </text>
-      <g fill="#17150f" fontSize="10" fontWeight="600">
+      <g fill="var(--diagram-text)" fontSize="10" fontWeight="600">
         {modules.map((m, i) => (
           <text key={m} x={boxX + 9} y={top + i * slot + slot / 2 + 3.5}>{m}</text>
         ))}

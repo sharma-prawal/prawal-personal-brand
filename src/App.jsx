@@ -4,6 +4,7 @@ import { Link, NavLink, Navigate, Route, Routes, matchPath, useLocation } from "
 import { Check, ChevronDown, ChevronRight, Copy, Linkedin, Menu, MessageSquare, X } from "lucide-react";
 import { CtaActions, LinkedInButton, RecoveryPage, ScrollToTop, downloadResume, generateExecutiveProfile } from "./components/shared.jsx";
 import OverlayDialog from "./components/OverlayDialog.jsx";
+import ThemeToggle from "./components/ThemeToggle.jsx";
 // The homepage is where most visitors land, so it ships in the main bundle
 // instead of waiting on a second request; the other pages stay lazy.
 import ExecutivePage from "./pages/ExecutivePage.jsx";
@@ -335,6 +336,7 @@ function AppShell() {
         </nav>
         <div className="topbar-actions">
           <LinkedInButton compact />
+          <ThemeToggle />
           {/* The assistant always opens from the header, at every width, so it
               never covers page content or jumps between positions. The flag
               covers a click that lands before the assistant's code has loaded. */}

@@ -35,7 +35,7 @@
 
 .primary-link {
   background: rgb(var(--accent-deep-rgb));
-  color: #fff;
+  color: var(--theme-accent-contrast);
 }
 
 .primary-link:hover {
@@ -228,7 +228,8 @@
   gap: 8px;
 }
 
-.assistant-trigger {
+.assistant-trigger,
+.theme-toggle {
   display: grid;
   place-items: center;
   width: 44px;
@@ -241,17 +242,30 @@
   transition: color 0.15s var(--ease), border-color 0.15s var(--ease);
 }
 
-.assistant-trigger:hover {
+.assistant-trigger:hover,
+.theme-toggle:hover {
   border-color: rgb(var(--accent-text-rgb));
   color: rgb(var(--accent-text-rgb));
 }
 
 /* With a mouse, match the LinkedIn button beside it; touch keeps 44px. */
 @media (hover: hover) and (pointer: fine) {
-  .assistant-trigger {
+  .assistant-trigger,
+  .theme-toggle {
     width: 36px;
     height: 36px;
   }
+}
+
+/* Moon in daylight (switch to dark), sun at night (switch to light). Both are
+   in the HTML; the scheme on <html> picks one, so nothing waits for JS. */
+.theme-toggle__icon--sun,
+:root[data-color-scheme="dark"] .theme-toggle__icon--moon {
+  display: none;
+}
+
+:root[data-color-scheme="dark"] .theme-toggle__icon--sun {
+  display: block;
 }
 
 .hamburger-btn {
@@ -297,6 +311,7 @@
   }
 
   .assistant-trigger,
+  .theme-toggle,
   .hamburger-btn {
     border-color: transparent;
     background: none;
@@ -304,6 +319,7 @@
   }
 
   .assistant-trigger:hover,
+  .theme-toggle:hover,
   .hamburger-btn:hover {
     border-color: transparent;
     background: var(--surface-strong);
@@ -617,14 +633,19 @@
   place-items: center;
   min-width: 0;
   padding: 4px;
-  border: 1px solid #cfdcd4;
+  border: 1px solid var(--diagram-border);
   border-radius: var(--radius);
-  background: #e9efe9;
+  background: var(--diagram-bg);
 }
 
-.system-flow-preview img {
+.system-flow-preview__figure {
   display: block;
   width: min(100%, 420px);
+}
+
+.system-flow-preview__figure svg {
+  display: block;
+  width: 100%;
   height: auto;
 }
 
@@ -1535,8 +1556,8 @@
 /* Phone screenshots: shown whole on a soft tinted stage, inset and lifted
    with a shadow, so the space either side reads as a mockup backdrop. */
 .projects-build--mobile .projects-build__media {
-  background: #e9efe9;
-  border-color: #cfdcd4;
+  background: var(--diagram-bg);
+  border-color: var(--diagram-border);
 }
 
 .projects-build--mobile .projects-build__media {
@@ -2032,9 +2053,9 @@
   display: block;
   margin-bottom: 16px;
   padding: 6px;
-  border: 1px solid #cfdcd4;
+  border: 1px solid var(--diagram-border);
   border-radius: var(--radius);
-  background: #e9efe9;
+  background: var(--diagram-bg);
   transition: border-color 0.15s var(--ease);
 }
 
@@ -2109,7 +2130,7 @@
 }
 
 .projects-earlier a:hover .projects-earlier__panel {
-  border-color: #8fb3a3;
+  border-color: var(--diagram-border-hover);
 }
 
 .projects-section .projects-domains {
@@ -3461,7 +3482,7 @@ p.case-modules--after-list {
   left: var(--marker-x);
   width: 1px;
   height: 100%;
-  background: #b4c8be;
+  background: var(--diagram-node-stroke);
 }
 
 .role-ledger--timeline > li::before {
@@ -3473,7 +3494,7 @@ p.case-modules--after-list {
   width: 9px;
   height: 9px;
   transform: translate(-4px, -50%);
-  border: 1px solid #6f978a;
+  border: 1px solid var(--timeline-marker);
   border-radius: 50%;
   background: var(--paper);
 }
