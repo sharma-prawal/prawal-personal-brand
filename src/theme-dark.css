@@ -62,14 +62,14 @@
 }
 
 /* Photographs and screenshots are made for daylight: take the glare off
-   without greying them. Hover and the lightbox show them at full strength. */
-:root[data-color-scheme="dark"] main img:not([src$=".svg"]) {
+   without greying them; hover shows them at full strength. :where() keeps
+   these at zero specificity, so any component rule that sets its own filter
+   (the phone screenshots' drop shadow, proof-image hover) still wins. */
+:where(:root[data-color-scheme="dark"] main img:not([src$=".svg"])) {
   filter: brightness(0.92);
-  transition: filter 0.3s var(--ease);
 }
 
-:root[data-color-scheme="dark"] main a:hover img,
-:root[data-color-scheme="dark"] main button:hover img {
+:where(:root[data-color-scheme="dark"] main :is(a, button):hover img) {
   filter: none;
 }
 

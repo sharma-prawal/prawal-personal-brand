@@ -4,11 +4,18 @@ import { Moon, Sun } from "lucide-react";
 const STORAGE_KEY = "color-scheme";
 const THEME_COLOR = { light: "#f4f1ea", dark: "#15130f" };
 
+// The scheme most recently asked for. A View Transition applies it on the
+// next rendered frame, so <html> can lag behind a quick second click.
+let requestedScheme = null;
+
 function applyScheme(scheme, { animate = false } = {}) {
   const root = document.documentElement;
+  requestedScheme = scheme;
+  // Applies the latest request, not this call's: if a quicker second click
+  // came in while this switch waited for its frame, that click wins.
   const commit = () => {
-    root.setAttribute("data-color-scheme", scheme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[scheme]);
+    root.setAttribute("data-color-scheme", requestedScheme);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[requestedScheme]);
   };
   if (root.getAttribute("data-color-scheme") === scheme) return;
 
@@ -43,7 +50,10 @@ export default function ThemeToggle() {
 
   const isDark = scheme === "dark";
   const toggle = () => {
-    const next = isDark ? "light" : "dark";
+    // Not React state: a click can land before the effect above has run, or
+    // while an earlier switch is still waiting for its transition frame.
+    const current = requestedScheme ?? document.documentElement.getAttribute("data-color-scheme");
+    const next = current === "dark" ? "light" : "dark";
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {
