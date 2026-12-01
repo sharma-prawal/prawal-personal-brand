@@ -7,35 +7,49 @@ import { StaticRouter } from "react-router-dom";
 import App, { preloadAllRoutes } from "./App.jsx";
 
 import { profile } from "./data/profile.js";
+import { profilePortrait } from "./data/mediaAssets.js";
 import { DEFAULT_DESCRIPTION, SITE_TITLE_SUFFIX, SITE_URL } from "./data/routes.js";
 
-export { prerenderRoutes, SITE_URL } from "./data/routes.js";
+export { NOT_FOUND_TITLE, pageLastModified, prerenderRoutes, SITE_URL } from "./data/routes.js";
 
-/** JSON-LD for the homepage: who the site is about, and the site itself. */
+/** JSON-LD for the homepage, the person it profiles and the site it belongs to. */
 export function homeStructuredData() {
+  const url = `${SITE_URL}/`;
+  const personId = `${url}#person`;
+  const websiteId = `${url}#website`;
   const current = profile.experience[0];
   const person = {
     "@type": "Person",
-    "@id": `${SITE_URL}/#person`,
+    "@id": personId,
     name: profile.name,
-    url: `${SITE_URL}/`,
-    image: `${SITE_URL}/media/profile/portrait-1400.jpg`,
+    url,
+    image: `${SITE_URL}${profilePortrait.src}`,
     jobTitle: current?.roles?.[0]?.title,
     worksFor: current?.company ? { "@type": "Organization", name: current.company } : undefined,
     address: { "@type": "PostalAddress", addressLocality: "Delhi", addressCountry: "IN" },
     description: profile.summary,
-    sameAs: [profile.contact.linkedin, profile.contact.github, profile.contact.credly].filter(Boolean)
+    sameAs: [profile.contact.linkedin, profile.contact.github, profile.contact.credly, profile.contact.hackerrank].filter(Boolean)
   };
   const website = {
     "@type": "WebSite",
-    "@id": `${SITE_URL}/#website`,
-    url: `${SITE_URL}/`,
+    "@id": websiteId,
+    url,
     name: profile.name,
     description: DEFAULT_DESCRIPTION,
     inLanguage: "en",
-    author: { "@id": `${SITE_URL}/#person` }
+    author: { "@id": personId }
   };
-  return { "@context": "https://schema.org", "@graph": [person, website] };
+  const profilePage = {
+    "@type": "ProfilePage",
+    "@id": `${url}#profile-page`,
+    url,
+    name: profile.name,
+    description: DEFAULT_DESCRIPTION,
+    inLanguage: "en",
+    isPartOf: { "@id": websiteId },
+    mainEntity: { "@id": personId }
+  };
+  return { "@context": "https://schema.org", "@graph": [profilePage, person, website] };
 }
 
 /**

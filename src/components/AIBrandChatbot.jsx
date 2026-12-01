@@ -18,6 +18,7 @@ import {
 import { CheckCircleMark, DiagArrow, DocMark, StarMark, WorkMark } from "./icons.jsx";
 import { profile } from "../data/profile.js";
 import { imageSrc } from "../data/imageMetadata.js";
+import { describeImage } from "../data/imageDescriptions.js";
 import { certificationAssets, featuredCertificationAssets } from "../data/certificationAssets.js";
 import { awardAssets, conferenceAssets, professionalHighlights } from "../data/mediaAssets.js";
 import { retrieveChunks, retrievalQuery, buildContext, debugLog, classifyIntent, namedChunks } from "../lib/chatbotRag.js";
@@ -985,22 +986,25 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
                               if (part.startsWith("![") && part.endsWith(")")) {
                                 const match = part.match(/!\[(.*?)\]\((.*?)\)/);
                                 if (match) {
-                                  const [, alt, src] = match;
+                                  const [, caption, src] = match;
+                                  const alt = describeImage(src) || caption.trim() || "Portfolio proof image";
                                   return (
-                                    <div
+                                    <button
                                       key={partIdx}
+                                      type="button"
                                       className="chat-embedded-image-container animate-fade-in"
-                                      onClick={() => setActiveLightboxImage({ src, alt })}
+                                      aria-label={`Expand proof: ${caption.trim() || alt}`}
+                                      onClick={() => setActiveLightboxImage({ src, alt, caption })}
                                     >
-                                      <div className="chat-image-wrapper">
+                                      <span className="chat-image-wrapper">
                                         <img src={src} alt={alt} className="chat-embedded-img" loading="lazy" />
-                                        <div className="chat-embedded-image-overlay">
+                                        <span className="chat-embedded-image-overlay" aria-hidden="true">
                                           <ZoomIn size={16} className="overlay-icon" />
                                           <span>Expand Proof</span>
-                                        </div>
-                                      </div>
-                                      {alt && <span className="chat-embedded-image-caption">{alt}</span>}
-                                    </div>
+                                        </span>
+                                      </span>
+                                      {caption && <span className="chat-embedded-image-caption">{caption}</span>}
+                                    </button>
                                   );
                                 }
                               }
@@ -1215,9 +1219,9 @@ export default function AIBrandChatbot({ downloadResume, generateExecutiveProfil
               <div className="chat-lightbox-image-wrapper">
                 <img src={activeLightboxImage.src} alt={activeLightboxImage.alt} />
               </div>
-              {activeLightboxImage.alt && (
+              {activeLightboxImage.caption && (
                 <div className="chat-lightbox-caption">
-                  <h3>{activeLightboxImage.alt}</h3>
+                  <h3>{activeLightboxImage.caption}</h3>
                 </div>
               )}
             </motion.div>

@@ -2,14 +2,16 @@
 // page before JavaScript loads and Vercel can 404 everything else.
 //
 // Runs after `vite build` (client, into dist/) and `vite build --ssr`
-// (src/entry-server.jsx, into dist-ssr/). dist/404.html is left as the empty
-// app shell: it is served for unknown URLs, where the app renders its own
-// "Page not found" screen.
+// (src/entry-server.jsx, into dist-ssr/). For unknown URLs Vercel serves
+// dist/404.html with a 404 status and the app renders the recovery screen.
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { responsiveSrcSet } from "../src/data/imageMetadata.js";
+import {
+  desktopPortraitMedia, desktopPortraitSizes, mobilePortraitMedia, mobilePortraitSizes, mobilePortraitSrcSet, profilePortrait
+} from "../src/data/mediaAssets.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = join(root, "dist");
@@ -31,7 +33,7 @@ for (const [, attrs, body] of template.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/s
     throw new Error(`prerender: an inline script in index.html changed. Put ${hash} in script-src in vercel.json (and remove the old hash).`);
   }
 }
-const { render, prerenderRoutes, homeStructuredData, pageStructuredData, SITE_URL: siteUrl } = await import(
+const { render, prerenderRoutes, homeStructuredData, pageStructuredData, pageLastModified, NOT_FOUND_TITLE, SITE_URL: siteUrl } = await import(
   pathToFileURL(join(ssrDir, "entry-server.js")).href
 );
 
@@ -62,6 +64,27 @@ const fontPreloads = [/^newsreader-latin-opsz-normal-[\w-]+\.woff2$/, /^ibm-plex
 
 const pageUrl = (path) => (path === "/" ? `${siteUrl}/` : `${siteUrl}${path}`);
 
+const portraitPreloads = [
+  [mobilePortraitMedia, mobilePortraitSizes, mobilePortraitSrcSet],
+  [desktopPortraitMedia, desktopPortraitSizes, responsiveSrcSet(profilePortrait.src)]
+].map(([media, sizes, srcset]) =>
+  `<link rel="preload" as="image" type="image/webp" media="${escapeHtml(media)}" imagesrcset="${escapeHtml(srcset)}" imagesizes="${sizes}" fetchpriority="high" />`
+);
+
+const notFound = replaceOnce(
+  template.replace(/\s*<meta\s+name="description"[^>]*>/, "")
+    .replace(/\s*<meta (?:property="og:|name="twitter:)[^>]*>/g, ""),
+  /<title>[^<]*<\/title>/,
+  () => `<title>${escapeHtml(NOT_FOUND_TITLE)}</title>\n    <meta name="robots" content="noindex" />`,
+  "<title>"
+);
+writeFileSync(join(distDir, "404.html"), replaceOnce(
+  notFound,
+  '<div id="root"></div>',
+  '<div id="root"></div>\n    <noscript><main><h1>Page not found</h1><p><a href="/">Back to Home</a></p></main></noscript>',
+  "empty #root"
+));
+
 for (const route of routes) {
   const { path, title, description } = route;
   if (seen.has(path)) throw new Error(`prerender: duplicate route ${path}`);
@@ -90,8 +113,12 @@ for (const route of routes) {
   ]) {
     html = replaceOnce(html, new RegExp(`(<meta ${attr}="${name}" content=")[^"]*"`), (_, start) => `${start}${escapeHtml(value)}"`, name);
   }
-  // No preload for the homepage portrait here: React adds one itself for an
-  // <img fetchPriority="high"> with a srcset, with the same imagesrcset/sizes.
+  if (path === "/") {
+    // React doesn't add a preload for <picture>. Discover the matching crop
+    // in the head while the browser is still reading the initial response.
+    html = replaceOnce(html, /<script type="module"[^>]*><\/script>/,
+      (entry) => `${portraitPreloads.join("\n    ")}\n    ${entry}`, "client entry");
+  }
   html = replaceOnce(html, "</head>", () => `  ${fontPreloads.join("\n    ")}\n  </head>`, "</head>");
   html = replaceOnce(html, '<div id="root"></div>', () => `<div id="root">${appHtml}</div>`, "empty #root");
 
@@ -100,25 +127,22 @@ for (const route of routes) {
   writeFileSync(file, html);
 }
 
-// Every pre-rendered page is a canonical URL, so the sitemap is the same list,
-// plus the standalone framework page in public/ (it has its own canonical).
-const standalonePages = ["/ai-engineering-leadership-framework.html"];
-// <lastmod>: the date of the last commit that touched the site's content, or
-// the build date where there is no git history (Vercel CLI uploads skip .git,
-// and the site is deployed only when its content changes).
-const lastmod = (() => {
-  try {
-    const date = execFileSync("git", ["log", "-1", "--format=%cs", "--", "src", "public"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
-  } catch {
-    // no git: fall through to the build date
+// The standalone HTML documents carry their own canonicals in public/.
+const standalonePages = ["/ai-engineering-leadership-framework.html", "/prawal-sharma-executive-profile.html"];
+const indexablePaths = [...routes.map(({ path }) => path), ...standalonePages];
+for (const [path, date] of Object.entries(pageLastModified)) {
+  if (!indexablePaths.includes(path) || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+    throw new Error(`prerender: invalid sitemap lastmod entry for ${path}: ${date}`);
   }
-  return new Date().toISOString().slice(0, 10);
-})();
+}
 const sitemap = [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-  ...[...routes.map(({ path }) => path), ...standalonePages].map((path) => `  <url><loc>${escapeHtml(pageUrl(path))}</loc><lastmod>${lastmod}</lastmod></url>`),
+  ...indexablePaths.map((path) => {
+    const lastmod = pageLastModified[path];
+    return `  <url><loc>${escapeHtml(pageUrl(path))}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`;
+  }),
   "</urlset>",
   ""
 ].join("\n");

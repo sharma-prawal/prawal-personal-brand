@@ -10,15 +10,20 @@ import {
   ResumeDownloadButton
 } from "../components/shared.jsx";
 import { homepageFeaturedCases } from "../data/derived.js";
-import { awardAssets, conferenceAssets, professionalHighlights, profilePortrait } from "../data/mediaAssets.js";
+import {
+  awardAssets,
+  conferenceAssets,
+  desktopPortraitSizes,
+  mobilePortraitMedia,
+  mobilePortraitSizes,
+  mobilePortraitSrcSet,
+  professionalHighlights,
+  profilePortrait
+} from "../data/mediaAssets.js";
 import { profile } from "../data/profile.js";
 import { responsiveSrcSet, thumbSrc } from "../data/imageMetadata.js";
 
 const featuredWork = homepageFeaturedCases;
-
-// Full width on phones; about a third of the page beside the headline above 760px.
-// React's own preload for this priority image uses the same sizes.
-const HERO_PORTRAIT_SIZES = "(max-width: 760px) 100vw, 36vw";
 
 const fieldPhotos = [
   { records: conferenceAssets, title: "AI Impact Summit", photoIndex: 5, to: "/conferences#featured-event", label: "AI Impact Summit", caption: "Attending the 2026 summit.", lead: true },
@@ -76,7 +81,16 @@ function Hero() {
         </div>
       </div>
       <figure className="home-hero__portrait">
-        <ProofImage src={profilePortrait.src} alt={profilePortrait.alt} caption={profilePortrait.caption} priority sizes={HERO_PORTRAIT_SIZES} />
+        <ProofImage
+          src={profilePortrait.src}
+          alt={profilePortrait.alt}
+          caption={profilePortrait.caption}
+          priority
+          width={1050}
+          height={1400}
+          sizes={desktopPortraitSizes}
+          source={{ media: mobilePortraitMedia, sizes: mobilePortraitSizes, srcSet: mobilePortraitSrcSet }}
+        />
       </figure>
     </section>
   );

@@ -1,20 +1,8 @@
 import { defineConfig, loadEnv } from 'vite'
-import { copyFileSync, existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { extname, join, resolve, sep } from 'node:path'
 import { ViteImageOptimizer } from 'vite-plugin-image-optimizer'
 import thumbnails from './scripts/thumbnails-plugin.mjs'
-
-// Vercel serves dist/404.html, with a 404 status, for any path that has no
-// file in dist/. It is a copy of the empty app shell (taken before
-// scripts/prerender.mjs fills dist/index.html), so the app renders its own
-// "Page not found" screen while crawlers see a real 404.
-const notFoundPage = {
-  name: 'not-found-page',
-  apply: (_config, { command, isSsrBuild }) => command === 'build' && !isSsrBuild,
-  closeBundle() {
-    copyFileSync('dist/index.html', 'dist/404.html')
-  }
-}
 
 // `vite preview` would answer /ai-projects with dist/index.html (the
 // pre-rendered homepage), so React hydrates the wrong page's HTML and throws
@@ -37,9 +25,8 @@ const prerenderedPages = {
     server.middlewares.use((req, res, next) => {
       if (!['GET', 'HEAD'].includes(req.method)) return next()
       const { pathname, search } = new URL(req.url, 'http://preview.local')
-      // Files (/assets/x.js, /media/a.jpg, /robots.txt), the API and the
-      // homepage are left to the default handlers.
-      if (pathname === '/' || pathname.startsWith('/api/') || extname(pathname)) return next()
+      // The API, homepage and existing static files use their usual handlers.
+      if (pathname === '/' || pathname.startsWith('/api/')) return next()
       if (pathname.endsWith('/')) {
         res.statusCode = 308
         res.setHeader('Location', pathname.replace(/\/+$/, '') + search)
@@ -47,9 +34,16 @@ const prerenderedPages = {
       }
       let page
       try {
-        page = resolve(distDir, '.' + decodeURIComponent(pathname), 'index.html')
+        const file = resolve(distDir, '.' + decodeURIComponent(pathname))
+        if (extname(pathname) && file.startsWith(distDir + sep) && existsSync(file)) return next()
+        page = join(file, 'index.html')
       } catch {
         return next()
+      }
+      if (pathname === '/references') {
+        res.statusCode = 308
+        res.setHeader('Location', '/recommendations' + search)
+        return res.end()
       }
       const found = page.startsWith(distDir + sep) && existsSync(page)
       res.statusCode = found ? 200 : 404
@@ -106,7 +100,6 @@ const apiChat = (env) => {
     const env = loadEnv(mode, process.cwd(), '')
     return {
     plugins: [
-      notFoundPage,
       prerenderedPages,
       apiChat(env),
       thumbnails(),

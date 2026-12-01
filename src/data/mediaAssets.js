@@ -12,6 +12,17 @@ export const profilePortrait = {
   priority: true
 };
 
+// Match the square top crop and 20px side gutters in the mobile hero CSS.
+export const mobilePortraitMedia = "(max-width: 760px)";
+export const desktopPortraitMedia = "(width > 760px)";
+export const desktopPortraitSizes = "36vw";
+export const mobilePortraitSizes = "calc(100vw - 40px)";
+export const mobilePortraitWidths = [480, 800, 1050];
+export const mobilePortraitSuffix = (width) => `.square-${width}.webp`;
+export const mobilePortraitSrcSet = mobilePortraitWidths
+  .map((width) => `/thumbs${profilePortrait.src}${mobilePortraitSuffix(width)} ${width}w`)
+  .join(", ");
+
 const professionalHighlightRecords = [
   {
     title: "USA Client Business Visit",
