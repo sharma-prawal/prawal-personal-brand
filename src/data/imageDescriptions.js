@@ -13,7 +13,7 @@ export const imageDescriptions = {
   "/media/awards/Key Contributor Award/1680621100730.jpeg": "The Key Contributor award laid out with the Employee of the Year trophy and Longevity award.",
   "/media/awards/Longevity Award/1680621120058.jpeg": "Prawal Sharma (right) receiving the Longevity Award on stage at the Successive Pragati 2023 event.",
   "/media/awards/Longevity Award/1680621100730.jpeg": "The Longevity Award certificate on a table with the Employee of the Year trophy.",
-  "/media/awards/Exceptional Performer/1646132398670.jpeg": "Prawal Sharma with his team, each holding the awards they received in 2022.",
+  "/media/awards/Exceptional Performer/1646132398670.jpeg": "Prawal Sharma with teammates displaying their awards, including his 2022 Exceptional Performer award.",
   "/media/awards/Exceptional Performer/1646132402394.jpeg": "Prawal Sharma at his desk holding the Exceptional Performer award.",
   "/media/awards/Extra Achievers Award/1614768213256.jpeg": "Prawal Sharma (right) receiving the Extra Achiever's Award in front of a painted mural.",
   "/media/awards/Extra Achievers Award/1614768212327.jpeg": "The Extra Achiever's Award gift box with a ten-year anniversary scroll and tote bag.",

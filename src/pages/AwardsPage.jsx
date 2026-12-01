@@ -123,31 +123,37 @@ export default function AwardsPage() {
                 <p>Both presented at the Successive Digital Leadership Offsite in May 2026.</p>
               </header>
               <ul className="photo-pair">
-                {recent.map((award) => (
-                  <li key={award.title} id={awardId(award)}>
-                    {/* No aria-label: the button is named by its visible text, so
-                        voice-control users can say what they see. The photo is
-                        described in the viewer this button opens. */}
-                    <button type="button" onClick={(event) => openAward(event, award)}>
-                      <span className="photo-pair__img">
-                        {award.images?.[0] ? (
-                          <img
-                            src={encodeURI(thumbSrc(imageSrc(award.images[0])))}
-                            srcSet={responsiveSrcSet(imageSrc(award.images[0]))}
-                            sizes="(max-width: 760px) 100vw, 580px"
-                            alt=""
-                            width="800"
-                            height="600"
-                            decoding="async"
-                          />
-                        ) : null}
-                      </span>
-                      <span className="photo-pair__meta">{award.date}</span>
-                      <strong>{award.title}</strong>
-                      <span className="photo-pair__text">{award.description}</span>
-                    </button>
-                  </li>
-                ))}
+                {recent.map((award) => {
+                  const id = awardId(award);
+                  const photo = award.images?.[0];
+                  return (
+                    <li key={award.title} id={id}>
+                      <button
+                        type="button"
+                        aria-labelledby={`${id}-date ${id}-title`}
+                        aria-describedby={`${id}-description`}
+                        onClick={(event) => openAward(event, award)}
+                      >
+                        <span className="photo-pair__img">
+                          {photo ? (
+                            <img
+                              src={encodeURI(thumbSrc(imageSrc(photo)))}
+                              srcSet={responsiveSrcSet(imageSrc(photo))}
+                              sizes="(max-width: 760px) 100vw, 580px"
+                              alt={photo.alt}
+                              width="800"
+                              height="600"
+                              decoding="async"
+                            />
+                          ) : null}
+                        </span>
+                        <span id={`${id}-date`} className="photo-pair__meta">{award.date}</span>
+                        <strong id={`${id}-title`}>{award.title}</strong>
+                        <span id={`${id}-description`} className="photo-pair__text">{award.description}</span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </Reveal>
           ) : null}
@@ -160,17 +166,24 @@ export default function AwardsPage() {
             <ol className="ledger-rows">
               {earlier.map((award) => {
                 const signal = getSignal(award);
+                const id = awardId(award);
+                const photo = award.images?.[0];
                 return (
-                  <li key={`${award.title}-${award.date}`} id={awardId(award)}>
-                    <button type="button" onClick={(event) => openAward(event, award)}>
-                      <span className="ledger-rows__date">{award.date}</span>
+                  <li key={`${award.title}-${award.date}`} id={id}>
+                    <button
+                      type="button"
+                      aria-labelledby={`${id}-date ${id}-title`}
+                      aria-describedby={`${id}-description ${id}-signal`}
+                      onClick={(event) => openAward(event, award)}
+                    >
+                      <span id={`${id}-date`} className="ledger-rows__date">{award.date}</span>
                       <span className="ledger-rows__main">
-                        <strong>{award.title}</strong>
-                        <span>{award.description}</span>
+                        <strong id={`${id}-title`}>{award.title}</strong>
+                        <span id={`${id}-description`}>{award.description}</span>
                       </span>
-                      <span className="ledger-rows__tag">{signal.signal}</span>
+                      <span id={`${id}-signal`} className="ledger-rows__tag">{signal.signal}</span>
                       <span className="ledger-rows__thumb">
-                        {award.images?.[0] ? <img src={encodeURI(thumbSrc(imageSrc(award.images[0])))} srcSet={thumbSrcSet(imageSrc(award.images[0]))} sizes="120px" alt="" loading="lazy" decoding="async" /> : null}
+                        {photo ? <img src={encodeURI(thumbSrc(imageSrc(photo)))} srcSet={thumbSrcSet(imageSrc(photo))} sizes="120px" alt={photo.alt} loading="lazy" decoding="async" /> : null}
                       </span>
                     </button>
                   </li>
