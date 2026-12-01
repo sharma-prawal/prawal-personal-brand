@@ -393,7 +393,7 @@ export function Magnetic({ children, strength = 10 }) {
 // <img sizes>) offers the 480px, 800px and 1200px copies and lets the browser
 // pick. Either way the lightbox opens the original, and a missing copy falls
 // back to the original. The blurred backdrop always uses the 240px copy.
-export function ProofImage({ src, alt, caption, priority = false, eager = false, zoomable = true, width = 800, height = 600, thumb = false, sizes }) {
+export function ProofImage({ src, alt, caption, priority = false, eager = false, zoomable = true, width = 800, height = 600, thumb = false, sizes, source }) {
   const shouldReduceMotion = useReducedMotion();
   const introAllowed = useContext(ImageIntroContext);
   const playIntro = priority && !shouldReduceMotion && introAllowed;
@@ -450,6 +450,21 @@ export function ProofImage({ src, alt, caption, priority = false, eager = false,
     </OverlayDialog>,
     document.body
   );
+  const image = (
+    <img
+      src={displaySrc}
+      srcSet={srcSet}
+      sizes={imgSizes}
+      onError={onImageError}
+      alt={alt}
+      width={width}
+      height={height}
+      loading={priority || eager ? "eager" : "lazy"}
+      decoding="async"
+      fetchPriority={priority ? "high" : "auto"}
+    />
+  );
+  const preview = source && !thumbFailed ? <picture><source {...source} />{image}</picture> : image;
 
   return (
     <>
@@ -472,37 +487,13 @@ export function ProofImage({ src, alt, caption, priority = false, eager = false,
               setIsZoomed(true);
             }}
           >
-            <img
-              src={displaySrc}
-              srcSet={srcSet}
-              sizes={imgSizes}
-              onError={onImageError}
-              alt={alt}
-              width={width}
-              height={height}
-              loading={priority || eager ? "eager" : "lazy"}
-              decoding="async"
-              fetchPriority={priority ? "high" : "auto"}
-            />
+            {preview}
             <span className="proof-zoom-cue" aria-hidden="true">
               <ZoomIn size={15} />
             </span>
             <span className="proof-inspect-label" aria-hidden="true">View proof</span>
           </button>
-        ) : (
-          <img
-            src={displaySrc}
-            srcSet={srcSet}
-            sizes={imgSizes}
-            onError={onImageError}
-            alt={alt}
-            width={width}
-            height={height}
-            loading={priority || eager ? "eager" : "lazy"}
-            decoding="async"
-            fetchPriority={priority ? "high" : "auto"}
-          />
-        )}
+        ) : preview}
       </motion.span>
       {lightbox}
     </>

@@ -18,7 +18,7 @@ export const pageTitles = {
 // <meta name="description"> for each page. scripts/prerender.mjs writes it
 // into the page's static HTML, so search results show a snippet that matches.
 export const DEFAULT_DESCRIPTION =
-  "Prawal Sharma — Engineering Leader, AI-enabled engineering, cloud architecture, and global delivery across US, UK, and South Africa.";
+  "Prawal Sharma is a Technology Manager and engineering leader focused on AI-assisted delivery, cloud architecture, and global payment and data platforms.";
 
 export const pageDescriptions = {
   "/": DEFAULT_DESCRIPTION,
@@ -39,6 +39,20 @@ function clip(text, max = 160) {
 
 export const projectCasePath = (slug) => `/ai-projects/${slug}`;
 export const professionalCasePath = (slug) => `/ai-projects/professional/${slug}`;
+
+// Record significant page edits here when the date is known. A shared code
+// change or a rebuild alone does not change a page's last-modified date.
+export const pageLastModified = {
+  "/": "2026-12-01", // Homepage profile graph and search description
+  "/journey": "2026-11-27", // Role, team and client scope
+  "/certifications": "2026-11-27", // Professional certification selection
+  "/ai-projects": "2026-11-27", // Project collection and earlier client work
+  "/highlights": "2026-11-27", // Book chapter summary
+  [projectCasePath("opspilot-ai")]: "2026-11-26", // v0.12 workbench
+  [projectCasePath("sunrise-public-school-website")]: "2026-11-27", // School name correction
+  "/ai-engineering-leadership-framework.html": "2026-11-25", // Framework publication
+  "/prawal-sharma-executive-profile.html": "2026-12-01" // Page metadata and canonical
+};
 
 /**
  * Every URL that ships as its own static HTML file at build time, with the

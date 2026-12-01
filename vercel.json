@@ -98,6 +98,15 @@
           "value": "public, max-age=31536000, immutable"
         }
       ]
+    },
+    {
+      "source": "/prawal-sharma-executive-profile.pdf",
+      "headers": [
+        {
+          "key": "Link",
+          "value": "<https://prawalsharma.in/prawal-sharma-executive-profile.html>; rel=\"canonical\""
+        }
+      ]
     }
   ]
 }

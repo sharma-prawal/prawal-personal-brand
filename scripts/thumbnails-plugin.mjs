@@ -13,6 +13,7 @@
 import { mkdir, readdir, readFile } from 'node:fs/promises'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import sharp from 'sharp'
+import { mobilePortraitSuffix, mobilePortraitWidths, profilePortrait } from '../src/data/mediaAssets.js'
 
 // Published suffix → output width. Longest suffix first, so matching a request
 // path picks ".1200.webp" before ".webp".
@@ -23,11 +24,14 @@ const SIZES = [
   { suffix: '.webp', width: 480, quality: 72 } // covers 240px frames on 2x screens
 ]
 const RASTER = new Set(['.jpg', '.jpeg', '.png', '.webp'])
+const portraitSizes = mobilePortraitWidths.map((width) => ({
+  suffix: mobilePortraitSuffix(width), width, quality: width === 480 ? 72 : 76, square: true
+}))
 
-function makeThumb(input, { width, quality }) {
+function makeThumb(input, { width, quality, square }) {
   return sharp(input)
     .rotate() // respect EXIF orientation from phone photos
-    .resize({ width, withoutEnlargement: true })
+    .resize({ width, height: square ? width : undefined, position: 'north', withoutEnlargement: true })
     .webp({ quality })
 }
 
@@ -43,6 +47,7 @@ async function listImages(dir) {
 
 export default function thumbnails({ publicDir = 'public', outDir = 'dist' } = {}) {
   const mediaDir = resolve(publicDir, 'media')
+  const portrait = resolve(publicDir, '.' + profilePortrait.src)
   const cache = new Map()
 
   return {
@@ -51,10 +56,10 @@ export default function thumbnails({ publicDir = 'public', outDir = 'dist' } = {
     configureServer(server) {
       server.middlewares.use('/thumbs/', async (req, res, next) => {
         const path = decodeURIComponent(req.url.split('?')[0])
-        const size = SIZES.find(({ suffix }) => path.endsWith(suffix))
+        const size = [...portraitSizes, ...SIZES].find(({ suffix }) => path.endsWith(suffix))
         if (!path.startsWith('/media/') || !size) return next()
         const source = resolve(publicDir, '.' + path.slice(0, -size.suffix.length))
-        if (!source.startsWith(mediaDir + sep)) return next()
+        if (!source.startsWith(mediaDir + sep) || (size.square && source !== portrait)) return next()
         try {
           if (!cache.has(path)) cache.set(path, await makeThumb(await readFile(source), size).toBuffer())
           res.setHeader('Content-Type', 'image/webp')
@@ -70,7 +75,9 @@ export default function thumbnails({ publicDir = 'public', outDir = 'dist' } = {
     async closeBundle() {
       if (this.meta?.watchMode) return
       const images = await listImages(mediaDir)
-      const queue = images.flatMap((source) => SIZES.map((size) => ({ source, size })))
+      const queue = images.flatMap((source) =>
+        (source === portrait ? [...SIZES, ...portraitSizes] : SIZES).map((size) => ({ source, size }))
+      )
       const total = queue.length
       const worker = async () => {
         for (let job = queue.shift(); job; job = queue.shift()) {
